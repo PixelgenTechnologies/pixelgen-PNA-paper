@@ -44,13 +44,16 @@ Then open the repository in R / RStudio / Quarto and install the packages above.
 
 These notebooks are the most self-contained relative paths for public PXLs once files are in place:
 
-| Analysis | Script |
+| Figures | Script |
 | --- | --- |
-| PBMC annotation (Figure 3) | [`scripts/pbmc_analysis.qmd`](scripts/pbmc_analysis.qmd) |
-| Raji proximity scores (Figure 2) | [`raji/scripts/analysis.qmd`](raji/scripts/analysis.qmd) |
-| PHA / resting PBMC | [`scripts/stim_analysis.qmd`](scripts/stim_analysis.qmd) |
+| Figure 2, Supplementary Figure 5D | [`raji/scripts/figure2.qmd`](raji/scripts/figure2.qmd) |
+| Figure 3 | [`scripts/pbmc_analysis.qmd`](scripts/pbmc_analysis.qmd) |
+| Figure 4, Supplementary Figure 9 | [`car_t/scripts/figure4.qmd`](car_t/scripts/figure4.qmd) |
+| Supplementary Figure 1 | [`scripts/pbmc_molecule_rank_and_degree.R`](scripts/pbmc_molecule_rank_and_degree.R) |
+| Supplementary Figure 3, Extended Figure 2E | [`scripts/mpx_vs_pna_figures.qmd`](scripts/mpx_vs_pna_figures.qmd) |
+| Supplementary Figure 4 | [`raji/scripts/score_stability.R`](raji/scripts/score_stability.R) |
 
-Additional notebooks (CAR-T, combined paper script, Roche SBX, SLE, MPX comparison) live under `car_t/`, `scripts/`, `roche/`, and `raji/scripts/`. 
+Broader exploratory notebooks (PHA/stimulation, SLE, Roche SBX, Raji/CAR-T analyses) live under `scripts/`, `raji/`, `car_t/`, and `roche/`. The combined original script remains at [`scripts/reproduce_paper_figures.qmd`](scripts/reproduce_paper_figures.qmd). 
 
 ## Citation
 

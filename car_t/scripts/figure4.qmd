@@ -1,0 +1,1471 @@
+---
+title: "PNA manuscript Figure 4 (CAR-T)"
+date: today
+format: 
+  html:
+    code-fold: true
+    code-overflow: wrap
+    embed-resources: true
+toc: true
+execute:
+    message: false
+    warning: false
+    error: false
+    cache: true
+---
+
+Reproduces Figure 4 and Supplementary Figure 9 (CAR-T / Raji coculture).
+
+# Setup
+
+Load helper functions and project root.
+
+```{r}
+#| label: setup
+
+library(here)
+here::i_am("car_t/scripts/figure4.qmd")
+
+source(here("scripts/utility.R"))
+source(here("scripts/theme.R"))
+```
+
+Load libraries
+
+```{r}
+#| label: setup-libraries
+
+library(tidyverse)
+library(patchwork)
+library(ggplotify)
+library(ggplot2)
+library(pixelatorR)
+library(pixelatorRinternal)
+library(ggbeeswarm)
+library(Seurat)
+library(ggraph)
+library(tidygraph)
+library(ComplexHeatmap)
+library(gridExtra)
+library(glue)
+library(ggrastr)
+library(rearrr)
+library(harmony)
+```
+
+
+Positive/negative edge colours used by colocalization networks (not in `theme.R`).
+
+```{r}
+#| label: setup-network-colors
+
+cols_pos <-
+  c(
+    "#F5F5F5",
+    "#FFE0EA",
+    "#E9AABF",
+    "#CD6F8D",
+    "#A23F5E",
+    "#781534"
+  )
+
+cols_neg <-
+  c(
+    "#F5F5F5",
+    "#DFE5EE",
+    "#AABAD1",
+    "#728BB1",
+    "#496389",
+    "#1F395F"
+  )
+```
+
+
+Required local files for Supplementary Figure 9: `car_t/data/CAR_markers_to_plot_250407.csv` (semicolon-delimited marker list) and patch-count RDS files under `car_t/data/` (`patch_stats_list.rds`, `patch_stats_list_100.rds`, `patch_stats_list_400.rds`).
+
+# Figure 4 (CAR-T)
+
+CAR-T / Raji coculture figures.
+
+## Load data
+
+Inputs: denoised CAR-T PXL files.
+
+```{r}
+#| label: fig-4-load-data
+#| cache-lazy: false
+
+data_files <- c(
+
+    cart_cells_only_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_S01_S1.layout.pxl"),
+    cart_raji_1to1_4hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
+    cart_raji_5to1_4hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
+    cart_raji_1to1_24hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
+    cart_raji_5to1_24hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_24hrs_5to1_S03_S6.layout.pxl"),
+
+    cart_cells_only_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_S01_S1.layout.pxl"),
+    cart_raji_1to1_4hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
+    cart_raji_5to1_4hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
+    cart_raji_1to1_24hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
+    cart_raji_5to1_24hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_24hrs_5to1_S06_S6.layout.pxl")
+
+  )
+
+# Read PXL files as a list of Seurat objects
+pg_data_combined <- lapply(data_files, ReadPNA_Seurat)
+
+# Combine files into a single Seurat object
+pg_data_combined <- 
+  merge(pg_data_combined[[1]],
+        y = pg_data_combined[-1],
+        add.cell.ids = names(pg_data_combined)) 
+
+
+# Add meta data describing the sample and donor origin
+pg_data_combined <- 
+  AddMetaData(pg_data_combined, 
+              metadata = data.frame(id = colnames(pg_data_combined)) %>% 
+                mutate(
+                        condition = str_remove(gsub(".{17}$", "", id), "_denoised_s1|_denoised_s2"),
+                        type = str_extract(id, "full|denoised|removed")
+                      ) %>% 
+                column_to_rownames("id"))
+
+# Join Layers
+pxl_all <- JoinLayers(pg_data_combined)
+```
+
+## Figure 4D: UMAP and annotation
+
+Outputs: `car_t/output/Fig4D.csv`.
+
+```{r}
+#| label: fig-4d-umap-annotation
+
+# Filter out cells with less than 10000 UMIs
+pxl_data <- subset(pxl_all, n_umi > 10000) 
+
+# Normalize the data
+pxl_data <- NormalizeData(object = pxl_data,
+               normalization.method = "CLR",
+               margin = 2,
+               assay = "PNA")
+
+DefaultAssay(pxl_data) <- "PNA"
+pxl_data <-
+  pxl_data %>%
+  ScaleData() %>%
+  RunPCA(npcs = 10, features = c("CD3e", "CD4", "CD8", "FMC63", "CD45", "CD70", "CD45RO", "CD244", "CD278", "CD314", "CD337", "CD336", "CD20", "CD25", "CD279", "CD40", "CD54", "IgM", "CD21", "CD22")) %>%
+  RunUMAP(dims = 1:10)
+
+pxl_data <-
+  pxl_data %>%
+  # Create SNN graph
+  FindNeighbors(dims = 1:2, reduction = "umap") %>%
+  # Find communities (clusters) of cells in SNN graph
+  FindClusters(random.seed = 1,
+                resolution = c(0.01, 0.25, 0.5, 1))
+DimPlot(pxl_data, reduction = "umap", group.by = "PNA_snn_res.0.01")
+
+
+pxl_data$manual_annotation <- case_when(
+  pxl_data$PNA_snn_res.0.01 == 0 ~ "CD8",
+  pxl_data$PNA_snn_res.0.01 == 1 ~ "Raji",
+  pxl_data$PNA_snn_res.0.01 == 2 ~ "CD4",
+  pxl_data$PNA_snn_res.0.01 == 3 ~ "CD8"
+)
+
+# Add annotations
+pxl_data$timepoint <- case_when(
+  grepl("24hrs", pxl_data$condition) ~ "24h",
+  grepl("4hrs", pxl_data$condition) ~ "4h",
+  TRUE ~ "CAR T only"
+)
+
+pxl_data$ratio <- case_when(
+  grepl("1to1", pxl_data$condition) ~ "1:1",
+  grepl("1to5", pxl_data$condition) ~ "1:5",
+  TRUE ~ "CAR T only"
+)
+
+pxl_data$alternative_annotation <- case_when(
+  grepl("Raji", pxl_data$manual_annotation) ~ "Raji",
+  grepl("CD4", pxl_data$manual_annotation) & grepl("4h|24h", pxl_data$timepoint) ~ "CD4 coculture",
+  grepl("CD8", pxl_data$manual_annotation) & grepl("4h|24h", pxl_data$timepoint) ~ "CD8 coculture",
+  grepl("CD4", pxl_data$manual_annotation) & grepl("CAR T only", pxl_data$timepoint) ~ "CD4 CAR T only",
+  grepl("CD8", pxl_data$manual_annotation) & grepl("CAR T only", pxl_data$timepoint) ~ "CD8 CAR T only",
+  TRUE ~ "other"
+)
+
+# Create UMAPPlot
+pxl_data <-
+  pxl_data %>%
+  FindVariableFeatures() %>%
+  ScaleData() %>%
+  RunPCA(npcs = 10) %>%
+  RunUMAP(dims = 1:10, spread = 2, min.dist = 1, seed.use = 2)
+(pre_integration_umap <- DimPlot(pxl_data, reduction = "umap", group.by = "timepoint", shuffle = TRUE) + theme(aspect.ratio = 1))
+
+
+umaplist <- list()
+for (marker in c("CD54")) {
+
+umap_plot <- pxl_data@reductions$umap@cell.embeddings %>%
+      as.data.frame() %>% 
+      tibble::rownames_to_column("component") %>% 
+      left_join(FetchData(pxl_data, vars = c("condition", "CD54", "timepoint", "alternative_annotation")) %>%  
+      rownames_to_column("component"), by = c("component" = "component")) %>%
+      arrange(!!sym(marker)) %>%
+      mutate(umap_1 = -1*umap_1) %>%
+      mutate(umap_2 = -1*umap_2) %>%
+      ggplot(aes(x = umap_1, y = umap_2, color = !!sym(marker))) +
+      geom_point(size = 3) +
+      theme_bw() +
+      theme(aspect.ratio = 1,
+          axis.text.x = element_text(size = 16),
+          axis.text.y = element_text(size = 16),
+          axis.title.x = element_text(size = 16),
+          axis.title.y = element_text(size = 16),
+          panel.grid = element_blank()) +
+      scale_color_gradientn( colours = c("white", "#1C3A76")) +
+      ggtitle(marker)
+umaplist[[marker]] <- umap_plot
+
+}
+
+umaplist$CD54
+
+
+pxl_data@reductions$umap@cell.embeddings %>%
+      as.data.frame() %>% 
+      tibble::rownames_to_column("component") %>% 
+      left_join(FetchData(pxl_data, vars = c("condition", "CD54", "timepoint")) %>%  
+      rownames_to_column("component"), by = c("component" = "component")) %>%
+      arrange(!!sym(marker)) %>%
+      mutate(umap_1 = -1*umap_1) %>%
+      mutate(umap_2 = -1*umap_2) %>%
+      write_csv(here("car_t/output/Fig4D.csv"))
+```
+
+## Figure 4B: FMC63 colocalization network (positive)
+
+Outputs: `raji/output/Fig4B.csv`.
+
+```{r}
+#| label: fig-4b-fmc63-network-pos
+
+
+cols_pos <-
+  c(
+    "#F5F5F5", 
+    "#FFE0EA", 
+    "#E9AABF", 
+    "#CD6F8D", 
+    "#A23F5E", 
+    "#781534")
+
+cols_neg <-
+  c(
+    "#F5F5F5", 
+    "#DFE5EE", 
+    "#AABAD1", 
+    "#728BB1", 
+    "#496389", 
+    "#1F395F")
+
+
+pxl_cart_fmc63 <- subset(pxl_data, FMC63 > 2)
+pxl_cart_fmc63 <- pxl_cart_fmc63 %>% 
+      subset(subset = manual_annotation == "CD8") %>%  
+      subset(subset = condition == "cart_cells_only")
+median_cts <- FetchData(pxl_cart_fmc63, vars = rownames(pxl_cart_fmc63), layer = "counts") %>%
+  pivot_longer(cols = everything(), names_to = "marker", values_to = "count") %>%
+  group_by(marker) %>%
+  summarise(median_count = median(count),
+            .groups = "drop")
+
+fmc63_markers <- ProximityScores(
+    pxl_cart_fmc63,
+    add_marker_counts = TRUE
+  ) %>% 
+    filter(count_1 > 100 & count_2 > 100) %>% 
+    group_by(marker_1, marker_2) %>% 
+    filter(n() > 5) %>% 
+    summarise(median_coloc = mean(log2_ratio),
+              .groups = "drop") %>%  
+    filter(marker_1 == "FMC63" | marker_2 == "FMC63") %>%  
+    filter(median_coloc > 0.1)
+fmc63_markers <- unique(c(fmc63_markers %>% pull(marker_1), fmc63_markers %>% pull(marker_2)))
+
+# FMC63
+coloc_net_fmc63_all <- ProximityScores(
+    pxl_cart_fmc63,
+    add_marker_counts = TRUE
+  ) %>% 
+    filter(count_1 > 100 & count_2 > 100) %>% 
+    group_by(marker_1, marker_2) %>% 
+    filter(n() > 5) %>% 
+    summarise(median_coloc = mean(log2_ratio),
+              .groups = "drop") %>%  
+    filter(marker_1 %in% fmc63_markers & marker_2 %in% fmc63_markers) %>%  
+    filter(median_coloc > 0.1) %>%  
+    mutate(median_coloc = ifelse(median_coloc > 3, 3, median_coloc)) %>%  
+    mutate(from = marker_1, to = marker_2)
+
+g <- as_tbl_graph(coloc_net_fmc63_all)
+g <- g %>%
+  activate(edges) %>%
+  mutate(group_from = ifelse(marker_1 == "FMC63" | marker_2 == "FMC63", "FMC63", "other")) %>%  
+  mutate(median_coloc = ifelse(group_from == "FMC63", median_coloc, 0))
+
+cd8_fmc63_coloc <- ggraph(g) +
+    geom_edge_link(aes(filter = group_from == "other", color = median_coloc), width = 1.5) +   
+    geom_edge_link(aes(filter = group_from == "FMC63", color = median_coloc), width = 2) +   
+    geom_node_label(
+        aes(label = name),
+        size = 4
+    ) +
+    geom_node_label(
+        aes(filter = name == "FMC63", label = name, fill = "FMC63"),
+        size = 4, 
+        fill = "orange"
+    ) +
+    scale_edge_color_gradientn(
+        colours = cols_pos,
+        limits = c(0,0.35)
+    ) +
+    theme(aspect.ratio = 1,
+        panel.background = element_rect(fill = "white"),
+        panel.spacing = unit(1, "lines")) +
+    ggtitle("FMC63 Positive Interaction Network - FMC63+ in CAR-T only")
+
+cd8_fmc63_coloc
+
+g  |>
+  activate(edges) |>
+  as_tibble() |>
+  filter(group_from == "FMC63") |>
+  select(marker_1, marker_2, median_coloc) |>
+  write_csv(here("raji/output/Fig4B.csv"))
+
+```
+
+## Figure 4C: FMC63 colocalization network (negative)
+
+Outputs: `raji/output/Fig4c.csv`.
+
+```{r}
+#| label: fig-4c-fmc63-network-neg
+
+fmc63_markers <- ProximityScores(
+    pxl_cart_fmc63,
+    add_marker_counts = TRUE
+  ) %>% 
+    filter(count_1 > 100 & count_2 > 100) %>% 
+    group_by(marker_1, marker_2) %>% 
+    filter(n() > 5) %>% 
+    summarise(median_coloc = mean(log2_ratio),
+              .groups = "drop") %>%  
+    filter(marker_1 == "FMC63" | marker_2 == "FMC63") %>%  
+    filter(median_coloc < -0.15)
+fmc63_markers <- unique(c(fmc63_markers %>% pull(marker_1), fmc63_markers %>% pull(marker_2)))
+
+# FMC63
+coloc_net_fmc63_all <- ProximityScores(
+    pxl_cart_fmc63,
+    add_marker_counts = TRUE
+  ) %>% 
+    filter(count_1 > 100 & count_2 > 100) %>% 
+    group_by(marker_1, marker_2) %>% 
+    filter(n() > 5) %>% 
+    summarise(median_coloc = mean(log2_ratio),
+              .groups = "drop") %>%  
+    filter(marker_1 %in% fmc63_markers & marker_2 %in% fmc63_markers) %>%  
+    filter(median_coloc < -0.15) %>%  
+    mutate(median_coloc = ifelse(median_coloc < -0.5, -0.5, median_coloc)) %>%  
+    mutate(from = marker_1, to = marker_2)
+
+g <- as_tbl_graph(coloc_net_fmc63_all)
+g <- g %>%
+  activate(edges) %>%
+  mutate(group_from = ifelse(marker_1 == "FMC63" | marker_2 == "FMC63", "FMC63", "other")) %>%  
+  mutate(median_coloc = ifelse(group_from == "FMC63", median_coloc, 0))
+
+cd8_fmc63_seg <- ggraph(g, layout = "fr") +
+    geom_edge_link(aes(filter = group_from == "other", color = median_coloc), width = 1.5) +   
+    geom_edge_link(aes(filter = group_from == "FMC63", color = median_coloc), width = 2) +   
+    geom_node_label(
+        aes(label = name),
+        size = 3
+    ) +
+    geom_node_label(
+        aes(filter = name == "FMC63", label = name, fill = "FMC63"),
+        size = 3, 
+        fill = "orange"
+    ) +
+    scale_edge_color_gradientn(
+        colours = rev(cols_neg),
+        limits = c(-0.5,0)
+    ) +
+    theme(aspect.ratio = 1,
+        panel.background = element_rect(fill = "white"),
+        panel.spacing = unit(1, "lines")) +
+    ggtitle("FMC63 Negative Interaction Network - FMC63+ in CAR-T only")
+cd8_fmc63_seg
+
+  g  |>
+    activate(edges) |>
+    as_tibble() |>
+    filter(group_from == "FMC63") |>
+    select(marker_1, marker_2, median_coloc) |>
+  write_csv(here("raji/output/Fig4c.csv"))
+
+```
+
+## Figure 4E: Patch marker layouts
+
+Outputs: `raji/output/Fig4E.csv`.
+
+```{r}
+#| label: fig-4e-patch-layouts
+
+one_patch <- "cart_raji_1to1_24hrs_denoised_s1_4a149c203122b25e"
+
+pxl_data <- LoadCellGraphs(pxl_data, 
+                      cells = one_patch, 
+                      add_marker_counts = TRUE,
+                      add_layouts = TRUE)
+cg_one_patch <- CellGraphs(pxl_data)[[one_patch]]
+
+xyz_one_patch_gi <- cg_one_patch@layout$wpmds_3d %>%
+    bind_cols(local_G(cg_one_patch@cellgraph, 
+              counts = cg_one_patch@counts, k = 5, type = "gstari", use_weights = FALSE) %>% as.matrix())
+
+df <- xyz_one_patch_gi
+df_rotated <- rearrr::rotate_3d(
+  as.data.frame(df),
+  x_col = "x",
+  y_col = "y",
+  z_col = "z",
+  x_deg = 0,
+  y_deg = 240,
+  z_deg = 0,
+  origin = c(0, 0, 0),
+  keep_original = TRUE
+)
+
+# CD40
+cd40_p <- df_rotated |>
+  #arrange(z_rotated) |>
+  mutate(CD40 = ifelse(CD40 > 4, 4 , CD40)) |>
+  mutate(CD40 = ifelse(CD40 < 2, 0, CD40)) |>
+ ggplot(aes(x = x_rotated, y = y_rotated, fill = CD40, alpha = 0.9)) +
+ ggrastr::geom_point_rast(shape = 21, stroke = 0.01, size = 1, raster.dpi = 300) +
+        scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+        scale_fill_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+ theme_bw() +
+ theme(legend.position = "none",
+       aspect.ratio = 1,
+       axis.text = element_blank(),
+       axis.title = element_blank(),
+       axis.ticks = element_blank(),
+       axis.line = element_blank(),
+       panel.grid.major = element_blank(),
+       panel.grid.minor = element_blank(), 
+       panel.background = element_rect(fill = "white")) +
+      ggtitle("CD40")
+
+
+# CD54
+cd54_p <- df_rotated |>
+ #arrange(z_rotated) |>
+  mutate(CD54 = ifelse(CD54 > 4, 4 , CD54)) |>
+  mutate(CD54 = ifelse(CD54 < 0, 0, CD54)) |>
+ ggplot(aes(x = x_rotated, y = y_rotated, fill = CD54, alpha = 0.9)) +
+ ggrastr::geom_point_rast(shape = 21, stroke = 0.01, size = 1, raster.dpi = 300) +
+        scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+        scale_fill_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+ theme_bw() +
+ theme(legend.position = "none",
+       aspect.ratio = 1,
+       axis.text = element_blank(),
+       axis.title = element_blank(),
+       axis.ticks = element_blank(),
+       axis.line = element_blank(),
+       panel.grid.major = element_blank(),
+       panel.grid.minor = element_blank(), 
+       panel.background = element_rect(fill = "white")) +
+      ggtitle("CD54")
+
+
+# CD8
+cd8_p <- df_rotated |>
+ #arrange(z_rotated) |>
+  mutate(CD8 = ifelse(CD8 > 4, 4 , CD8)) |>
+  mutate(CD8 = ifelse(CD8 < 2, 0, CD8)) |>
+ ggplot(aes(x = x_rotated, y = y_rotated, fill = CD8, alpha = 0.9)) +
+ ggrastr::geom_point_rast(shape = 21, stroke = 0.01, size = 1, raster.dpi = 300) +
+        scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+        scale_fill_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+ theme_bw() +
+ theme(legend.position = "none",
+       aspect.ratio = 1,
+       axis.text = element_blank(),
+       axis.title = element_blank(),
+       axis.ticks = element_blank(),
+       axis.line = element_blank(),
+       panel.grid.major = element_blank(),
+       panel.grid.minor = element_blank(), 
+       panel.background = element_rect(fill = "white")) +
+      ggtitle("CD8")
+      
+
+ cd54_p + cd40_p + cd8_p + plot_layout(ncol = 3)
+
+df_rotated |>
+  select(x,y,z, CD54, CD40, CD8) |>
+  write_csv(here("raji/output/Fig4E.csv"))
+
+```
+
+## Figure 4F
+
+Outputs: `car_t/output/Fig4Fa.csv`, `car_t/output/Fig4Fb.csv`.
+
+```{r}
+#| label: fig-4f-patch-distribution
+ultosymmetric <- function(m) {
+    m <- m + t(m) - diag(diag(m))
+    return(m)
+}
+
+
+create_proximity_heatmap <- function(
+    prox_scores_summary,
+    seurat_obj,
+    metric = "median_prox",
+    cell_type_column = "manual_annotation_broad",
+    cell_type = "NK",
+    condition_name = "pbmc_skbr3",
+    denoising = "full",
+    expr_threshold = 25,
+    limit_values = 3,
+    return_order = FALSE,
+    set_order = NULL
+) {
+    metric_name <- switch(
+        metric,
+        "median_prox" = "Median Log2 Ratio",
+        "mean_prox" = "Mean Log2 Ratio"
+    )
+
+    # Create matrix
+    m <- prox_scores_summary %>%
+        ungroup() %>%
+        filter(!!sym(cell_type_column) == cell_type) %>%
+        filter(condition == condition_name) %>%
+        filter(type == denoising) %>%
+        select(marker_1, marker_2, metric) %>%
+        pivot_wider(
+            names_from = marker_2,
+            values_from = metric,
+            values_fill = 0
+        ) %>%
+        column_to_rownames("marker_1") %>%
+        as.matrix()
+    m <- ultosymmetric(m)
+
+    # Get median values per protein
+    cts <- FetchData(
+        seurat_obj,
+        vars = c(cell_type_column, "condition", "type", rownames(seurat_obj)),
+        layer = "counts"
+    ) %>%
+        group_by(!!sym(cell_type_column), condition, type) %>%
+        summarise(across(all_of(rownames(seurat_obj)), median)) %>%
+        pivot_longer(
+            cols = -c(!!sym(cell_type_column), condition, type),
+            names_to = "marker",
+            values_to = "median_cts"
+        )
+
+    # Filter for expressed markers
+    if (is.null(set_order)) {
+        expr_mrk <- cts %>%
+            filter(!!sym(cell_type_column) == cell_type) %>%
+            filter(condition == condition_name) %>%
+            filter(type == denoising) %>%
+            filter(median_cts > expr_threshold) %>%
+            pull(marker)
+    } else {
+        expr_mrk <- set_order
+    }
+
+    # Subset matrix
+    m <- m[expr_mrk, expr_mrk]
+
+    # Get the percentage of cells with proximity scores
+    prox_pct <- prox_scores_summary %>%
+        filter(!!sym(cell_type_column) == cell_type) %>%
+        filter(condition == condition_name) %>%
+        filter(type == denoising) %>%
+        select(marker_1, marker_2, no_of_cells_with_prox_pct)
+    prox_pct <- rbind(
+        prox_pct,
+        prox_pct %>% rename(marker_1 = marker_2, marker_2 = marker_1)
+    )
+
+    # Reorder markers
+    if (is.null(set_order)) {
+        hc <- hclust(dist(m), method = "ward.D2")
+        marker_order <- hc$labels[hc$order]
+        m <- m[marker_order, marker_order]
+    } else {
+        # Create a matrix with the size of set_order filled with zeros
+        m0 <- matrix(0, nrow = length(set_order), ncol = length(set_order))
+        rownames(m0) <- set_order
+        colnames(m0) <- set_order
+
+        # Find common markers between m and set_order
+        common_markers <- intersect(rownames(m), set_order)
+
+        # Fill m0 with values from m where markers exist in both matrices
+        if (length(common_markers) > 0) {
+            for (i in common_markers) {
+                for (j in common_markers) {
+                    m0[i, j] <- m[i, j]
+                }
+            }
+        }
+
+        # Use the ordered matrix for visualization
+        m <- m0
+    }
+
+    # Limit values
+    m[m > limit_values] <- limit_values
+    m[m < -limit_values] <- -limit_values
+
+    m_long <- m %>%
+        as.data.frame() %>%
+        tibble::rownames_to_column(var = "marker_1") %>%
+        pivot_longer(
+            cols = -marker_1,
+            names_to = "marker_2",
+            values_to = "prox_score"
+        )
+
+    # Join with percentage of cells with proximity scores
+    m_long <- m_long %>%
+        left_join(prox_pct, by = c("marker_1", "marker_2"))
+
+    # Order markers for plotting
+    m_long$marker_1 <- factor(m_long$marker_1, levels = set_order)
+    m_long$marker_2 <- factor(m_long$marker_2, levels = rev(set_order))
+
+    heatmap_gradient <-
+        colorRampPalette(
+            c(
+                "#1F395F",
+                "#496389",
+                "#728BB1",
+                "#AABAD1",
+                "#DFE5EE",
+                "#FFFFFF",
+                "#FFE0EA",
+                "#E9AABF",
+                "#CD6F8D",
+                "#A23F5E",
+                "#781534"
+            )
+        )
+
+    p <- ggplot(
+        m_long,
+        aes(
+            marker_1,
+            marker_2,
+            fill = prox_score,
+            size = no_of_cells_with_prox_pct
+        )
+    ) +
+        geom_point(shape = 21) +
+        scale_size(range = c(0.1, 4), limits = c(0, 100)) +
+        scale_x_discrete(position = "top") +
+        # scale_fill_gradientn(
+        #     colors = c(
+        #         "#053061",
+        #         "#2166AC",
+        #         "#4393C3",
+        #         "#92C5DE",
+        #         "#D1E5F0",
+        #         "#F7F7F7",
+        #         "#FDDBC7",
+        #         "#F4A582",
+        #         "#D6604D",
+        #         "#B2182B",
+        #         "#67001F"
+        #     ),
+        #     limits = c(-limit_values, limit_values)
+        # ) +
+        scale_fill_gradientn(
+            colors = heatmap_gradient(100),
+            limits = c(-limit_values, limit_values)
+        ) +
+        theme_bw() +
+        theme(axis.text.x = element_text(angle = 45, hjust = 0)) +
+        coord_fixed() +
+        labs(
+            size = "Percentage of cells\n with proximity score",
+            fill = paste0("Proximity Score\n", metric_name)
+        )
+
+    p <- p +
+        labs(
+            title = paste0(condition_name, ": ", cell_type),
+            subtitle = paste0(
+                "Only markers with median counts > ",
+                expr_threshold,
+                " are shown and heatmap is limited to ",
+                limit_values,
+                "\n",
+                "denoising: ",
+                denoising
+            )
+        )
+
+    if (return_order) {
+        return(marker_order)
+    } else {
+        return(p)
+    }
+}
+
+prox_scores <- ProximityScores(pxl_data, meta_data_columns = c("manual_annotation", "condition", "type"), add_marker_counts = TRUE)
+
+all_prox_scores_summary <- prox_scores %>% 
+    group_by(manual_annotation, condition, marker_1, marker_2) %>% 
+    summarise(
+      median_prox = median(log2_ratio),
+      mean_prox = mean(log2_ratio),
+      max_prox = max(log2_ratio),
+      min_prox = min(log2_ratio),
+      no_of_cells_with_prox_pct = 100 * sum(log2_ratio > 0) / n()
+    )
+# type is required by create_proximity_heatmap()
+all_prox_scores_summary$type <- "denoised"
+
+set_orders <- c(
+  "CD52",
+  "CD55",
+  "CD162",
+  "CD43",
+  "CD8",
+  "CD50",
+  "CD44",
+  "CD3e",
+  "CD26",
+  "CD11a",
+  "CD18",
+  "CD45",
+  "CD45RB",
+  "CD102",
+  "CD366",
+  "CD7",
+  "CD226",
+  "CD49e",
+  "CD29",
+  "CD2",
+  "CD5",
+  "CD6",
+  "CD40",
+  "CD54",
+  "HLA-DR",
+  "HLA-DR-DP-DQ",
+  "HLA-DQ",
+  "CD22",
+  "CD21",
+    "CD70",
+  "CD58",
+  "CD150",
+  "CD86",
+  "CD84",
+  "CD53",
+  "CD82",
+  "CD81",
+  "CD49D",
+  "CD156c",
+  "CD45RA",
+  "CD352",
+  "HLA-ABC",
+  "B2M",
+  "CD71",
+  "CD59",
+  "CD48"
+)
+
+p_co <- create_proximity_heatmap(all_prox_scores_summary, pxl_data, metric = "median_prox", cell_type_column = "manual_annotation", cell_type = "CD8", condition_name = "cart_raji_1to1_24hrs", denoising = "denoised", expr_threshold = 100, limit_values = 1, return_order = FALSE, set_order = set_orders)
+
+write_csv(p_co@data, here("car_t/output/Fig4Fb.csv"))
+
+p_resting <- create_proximity_heatmap(all_prox_scores_summary, pxl_data, metric = "median_prox", cell_type_column = "manual_annotation", cell_type = "CD8", condition_name = "cart_cells_only", denoising = "denoised", expr_threshold = 100, limit_values = 1, return_order = FALSE, set_order = set_orders)
+
+write_csv(p_resting@data, here("car_t/output/Fig4Fa.csv"))
+```
+
+
+## Figure 4G: Patch count distribution
+
+Outputs: `car_t/output/Fig4G.csv`.
+
+```{r}
+#| label: fig-4g-patch-distribution
+
+# Get cells of interest
+cd8_cells <- FetchData(pxl_data, vars = c("manual_annotation", "condition", "CD25", "CD279")) %>% 
+  filter(manual_annotation == "CD8") %>% 
+  mutate(group = case_when(
+  CD25 < 1.5 & CD279 < 1.5 ~ "CD8 CD25- CD279- [non responding]",
+  CD25 > 1.5 & CD279 < 1.5 ~ "CD8 CD25+ CD279- [activated]",
+  CD25 > 1.5 & CD279 > 1.5 ~ "CD8 CD25+ CD279+ [exhausted]",
+  TRUE ~ "other"
+)) %>%  rownames_to_column(var = "cell_id")
+
+# Precomputed patch stats (legacy parallel computation removed)
+res <- readRDS(here("/Users/vincent/Desktop/Pixelgen/pixelgen-appnotes/APPNOTE0003c/data_untracked/patch_stats_list.rds"))
+
+no_of_patches <- sapply(res, length)
+
+no_of_patches_df <- data.frame(no_of_patches = no_of_patches) %>% 
+  rownames_to_column(var = "name") %>%  
+
+  # If no_of_patches is larger than 0, subtract 1
+  # This is likely because the first patch (patch 1) is the background/non-patch cells
+  mutate(no_of_patches = ifelse(no_of_patches > 0, no_of_patches - 1, no_of_patches)) %>%
+  # Add condition information for further analysis
+  left_join(cd8_cells, by = c("name" = "cell_id")) %>%  
+  mutate(no_of_patches = ifelse(no_of_patches > 4, 5, no_of_patches)) %>%
+  mutate(timepoint = case_when(
+    condition == "cart_cells_only" ~ "T cells alone",
+    condition == "cart_raji_1to1_24hrs" ~ "24h cocultured T cells",
+    condition == "cart_raji_1to1_4hrs" ~ "4h cocultured T cells",
+    TRUE ~ "other"
+  )) %>%  
+  filter(timepoint %in% c("T cells alone", "4h cocultured T cells", "24h cocultured T cells"))
+
+
+# First, let's summarize the data to get counts and percentages
+patch_summary <- no_of_patches_df %>%
+  group_by(group) %>%
+  summarize(
+    # Count cells with different numbers of patches
+    cells_with_no_patches = sum(no_of_patches == 0),
+    cells_with_patches = sum(no_of_patches > 0),
+    total_cells = n(),
+    # Calculate percentage of cells with patches
+    percent_with_patches = round(cells_with_patches / total_cells * 100, 1),
+    # Calculate mean number of patches per cell
+    mean_patches = mean(no_of_patches)
+  ) %>%
+  ungroup() %>%  
+  filter(group != "other")
+
+# Create a second visualization showing the distribution of patch counts
+# Calculate percentage of cells for each patch count
+patch_count_plot_data <- no_of_patches_df %>%
+  group_by(group, no_of_patches, timepoint) %>%
+  summarise(count = n()) %>%
+  group_by(group, timepoint) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  filter(!(group == "other")) %>%
+  filter(timepoint %in% c("T cells alone", "4h cocultured T cells", "24h cocultured T cells")) %>%  
+  ungroup() %>%  
+  mutate(timepoint = factor(timepoint, levels = c("T cells alone", "4h cocultured T cells", "24h cocultured T cells")))
+
+# Create the plot
+# Calculate mean patches per group for annotation
+mean_patches_by_group <- patch_count_plot_data %>%
+  group_by(group, timepoint) %>%
+  summarize(mean_patches = sum(no_of_patches * percentage / 100))
+
+patch_dist <- ggplot(patch_count_plot_data, aes(x = no_of_patches, y = percentage, fill = group)) +
+  geom_bar(stat = "identity", position = position_dodge(preserve = "single"), alpha = 0.7) +
+  # Add vertical  line for mean
+  geom_vline(data = mean_patches_by_group, 
+             aes(xintercept = mean_patches, color = group), 
+             linetype = "dashed", size = 0.5) +
+  # Add text annotation for mean
+  geom_text(data = mean_patches_by_group,
+            aes(x = mean_patches, y = max(patch_count_plot_data$percentage) * 0.9, 
+                label = round(mean_patches, 1)),
+            hjust = -0.1, color = "black") +
+  labs(
+    title = "Distribution of Patch Counts by Cell Type",
+    subtitle = "patch size > 200, resolution = 0.01",
+    x = "Number of Patches per Cell",
+    y = "Percentage of Cells",
+    fill = "Condition"
+  ) +
+  theme_bw() +
+  coord_cartesian(xlim = c(0, 5)) +
+  theme(
+    aspect.ratio = 1,
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold"),
+    strip.text = element_text(size = 16),
+    axis.text.x = element_text(size = 16),
+    axis.text.y = element_text(size = 16),
+    strip.background = element_blank(),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank()
+  ) +
+  facet_wrap(vars(timepoint))+
+  scale_fill_manual(values = c("CD8 CD25- CD279- [non responding]" = "#224792", 
+                              "CD8 CD25+ CD279- [activated]" = "#2D7828", 
+                              "CD8 CD25+ CD279+ [exhausted]" = "#A53335")) +
+  scale_color_manual(values = c("CD8 CD25- CD279- [non responding]" = "#224792", 
+                              "CD8 CD25+ CD279- [activated]" = "#2D7828", 
+                              "CD8 CD25+ CD279+ [exhausted]" = "#A53335")) +
+  scale_y_continuous(expand = c(0, 0.5)) +
+ scale_x_continuous(breaks = c(0, 1, 2, 3, 4, 5),
+                   labels = c("0", "1", "2", "3", "4", "4+"), expand = c(0.1, 0.1))
+
+patch_dist
+
+no_of_patches_df |>
+write_csv(here("car_t/output/Fig4G.csv"))
+
+
+```
+
+## Suppl Figure 9D: Patch threshold comparison
+
+Outputs: `car_t/output/SupplFigure9D.csv`.
+
+```{r}
+#| label: suppl-fig-9d-patch-thresholds
+
+res_100 <- readRDS(here("/Volumes/T9/Vincent/pixelgen-PNA-paper/car_t/data/patch_stats_list_100.rds"))
+res_200 <- readRDS(here("/Users/vincent/Desktop/Pixelgen/pixelgen-appnotes/APPNOTE0003c/data_untracked/patch_stats_list.rds"))
+res_400 <- readRDS(here("/Volumes/T9/Vincent/pixelgen-PNA-paper/car_t/data/patch_stats_list_400.rds"))
+
+
+no_of_patches_100 <- sapply(res_100, length)
+no_of_patches_200 <- sapply(res_200, length)
+no_of_patches_400 <- sapply(res_400, length)
+
+patch_no_list <- lapply(list(no_of_patches_100, no_of_patches_200, no_of_patches_400), function(x) {
+no_of_patches_df <- data.frame(no_of_patches = x) %>% 
+  rownames_to_column(var = "name") %>%  
+  # If no_of_patches is larger than 0, subtract 1
+  # This is likely because the first patch (patch 1) is the background/non-patch cells
+  mutate(no_of_patches = ifelse(no_of_patches > 0, no_of_patches - 1, no_of_patches)) %>%
+  # Add condition information for further analysis
+  left_join(cd8_cells, by = c("name" = "cell_id")) %>%  
+  mutate(no_of_patches = ifelse(no_of_patches > 4, 5, no_of_patches)) %>%
+  mutate(timepoint = case_when(
+    condition == "cart_cells_only" ~ "T cells alone",
+    condition == "cart_raji_1to1_24hrs" ~ "24h cocultured T cells",
+    condition == "cart_raji_1to1_4hrs" ~ "4h cocultured T cells",
+    TRUE ~ "other"
+  )) %>%  
+  filter(timepoint %in% c("T cells alone", "4h cocultured T cells", "24h cocultured T cells"))
+patch_count_plot_data <- no_of_patches_df %>%
+  group_by(group, no_of_patches, timepoint) %>%
+  summarise(count = n()) %>%
+  group_by(group, timepoint) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  filter(!(group == "other")) %>%
+  filter(timepoint %in% c("T cells alone", "4h cocultured T cells", "24h cocultured T cells")) %>%  
+  ungroup() %>%  
+  mutate(timepoint = factor(timepoint, levels = c("T cells alone", "4h cocultured T cells", "24h cocultured T cells")))
+# Create the plot
+# Calculate mean patches per group for annotation
+mean_patches_by_group <- patch_count_plot_data %>%
+  group_by(group, timepoint) %>%
+  summarize(mean_patches = sum(no_of_patches * percentage / 100)) |>
+  filter(group != "other")
+return(mean_patches_by_group)
+})
+
+patch_no_df <- bind_rows(patch_no_list, .id = "resolution")
+
+
+patch_robustness_plot <- patch_no_df %>%
+  mutate(
+    resolution_label = case_when(
+      resolution == "1" ~ "patch size > 100",
+      resolution == "2" ~ "patch size > 200",
+      resolution == "3" ~ "patch size > 400",
+      TRUE ~ "other"
+    )
+  ) %>%
+  filter(timepoint == "24h cocultured T cells") %>%
+  ggplot(aes(x = resolution_label, y = mean_patches, fill = group)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  scale_fill_manual(
+    values = c(
+      "CD8 CD25- CD279- [non responding]" = "lightgrey",
+      "CD8 CD25+ CD279- [activated]" = "darkgrey",
+      "CD8 CD25+ CD279+ [exhausted]" = "darkgreen"
+    )
+  ) +
+  theme_bw() +
+  theme(aspect.ratio = 1) +
+  labs(x = "Patch Size Threshold", y = "Mean Number of Patches", fill = "Group", title = "Mean Number of Patches for 24h Cocultured T Cells") +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+patch_numbers_list <- lapply(list(no_of_patches_100, no_of_patches_200, no_of_patches_400), function(x) {
+no_of_patches_df <- data.frame(no_of_patches = x) %>% 
+  rownames_to_column(var = "name") %>%  
+  # If no_of_patches is larger than 0, subtract 1
+  # This is likely because the first patch (patch 1) is the background/non-patch cells
+  mutate(no_of_patches = ifelse(no_of_patches > 0, no_of_patches - 1, no_of_patches)) %>%
+  # Add condition information for further analysis
+  left_join(cd8_cells, by = c("name" = "cell_id")) %>%  
+  mutate(no_of_patches = ifelse(no_of_patches > 4, 5, no_of_patches)) %>%
+  mutate(timepoint = case_when(
+    condition == "cart_cells_only" ~ "T cells alone",
+    condition == "cart_raji_1to1_24hrs" ~ "24h cocultured T cells",
+    condition == "cart_raji_1to1_4hrs" ~ "4h cocultured T cells",
+    TRUE ~ "other"
+  )) %>%  
+  filter(timepoint %in% c("T cells alone", "4h cocultured T cells", "24h cocultured T cells"))
+
+
+return(no_of_patches_df)
+})
+
+patch_numbers_df <- patch_numbers_list[[1]] |>
+ mutate(resolution = "100") |>
+ bind_rows(patch_numbers_list[[2]] |>
+ mutate(resolution = "200")) |>
+ bind_rows(patch_numbers_list[[3]] |>
+ mutate(resolution = "400"))
+head(patch_numbers_df)
+
+write_csv(
+ patch_numbers_df,
+ here("car_t/output/SupplFigure9D.csv")
+)
+
+patch_numbers_df <- read_csv(here("car_t/output/SupplFigure9D.csv"))
+
+```
+
+
+## Suppl Figure 9C: Example patched cells
+
+Outputs: `car_t/output/SupplFigure9C_cell*.csv`.
+
+### 0 patches
+
+```{r}
+#| label: suppl-fig-9c-0-patches
+#| echo: false
+#| code-fold: true
+
+no_patch <- "cart_raji_1to1_4hrs_denoised_s1_b46cea37e5951e88"
+pxl_data <- LoadCellGraphs(pxl_data, 
+                      cells = no_patch, 
+                      add_marker_counts = TRUE,
+                      add_layouts = TRUE)
+cg_no_patch <- CellGraphs(pxl_data)[[no_patch]]
+
+
+xyz_no_patch <- CellGraphData(cg_no_patch, "layout")$wpmds_3d %>%
+  bind_cols(CellGraphData(cg_no_patch, "counts")  %>%  as.matrix())
+
+
+df <- xyz_no_patch
+df_rotated <- rearrr::rotate_3d(
+  as.data.frame(df),
+  x_col = "x",
+  y_col = "y",
+  z_col = "z",
+  x_deg = 240,
+  y_deg = 120,
+  z_deg = 0,
+  origin = c(0, 0, 0),
+  keep_original = TRUE
+)
+
+
+
+cell <- df_rotated %>% 
+mutate(patch = coalesce(CD40, CD20, CD22, IgM)) %>% 
+select(x_rotated, y_rotated, z_rotated, patch) 
+
+write_csv(
+ cell,
+ here("car_t/output/SupplFigure9C_cell1.csv")
+)
+
+# Call the function with our data
+nn_df <- calculate_neighbor_patch_values(cell, k = 249)
+
+df_rotated$avg_neighbor_patch <- nn_df$avg_neighbor_patch
+patch_pl <- df_rotated %>%  
+arrange(avg_neighbor_patch) %>% 
+mutate(avg_neighbor_patch = ifelse(avg_neighbor_patch > 0.05, avg_neighbor_patch, 0)) %>% 
+ggplot(aes(x = x_rotated, y = y_rotated, color = avg_neighbor_patch)) +
+  geom_point(alpha = 0.4) +
+  scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+  theme_classic() +
+theme(aspect.ratio = 1) +
+theme(
+axis.title = element_blank(),
+axis.text = element_blank(),
+axis.ticks = element_blank(),
+axis.line = element_blank()) +
+ggtitle(no_patch) + NoLegend()
+
+
+ggsave(paste0("APPNOTE0003c/output/patched_cells/patch_no/no_patch/fig3e_", no_patch, "_cts.pdf"), patch_pl, width = 10, height = 10)
+
+```
+
+
+### 1 patch
+
+```{r}
+#| label: suppl-fig-9c-1-patch
+#| echo: false
+#| code-fold: true
+
+one_patch <- "cart_raji_1to1_4hrs_denoised_s1_fd2e3ea555e22238"
+pxl_data <- LoadCellGraphs(pxl_data, 
+                      cells = one_patch, 
+                      add_marker_counts = TRUE,
+                      add_layouts = TRUE)
+cg_one_patch <- CellGraphs(pxl_data)[[one_patch]]
+
+
+xyz_one_patch <- CellGraphData(cg_one_patch, "layout")$wpmds_3d %>%
+  bind_cols(CellGraphData(cg_one_patch, "counts")  %>%  as.matrix())
+
+
+df <- xyz_one_patch
+
+df_rotated <- rearrr::rotate_3d(
+  as.data.frame(df),
+  x_col = "x",
+  y_col = "y",
+  z_col = "z",
+  x_deg = 240,
+  y_deg = 0,
+  z_deg = 0,
+  origin = c(0, 0, 0),
+  keep_original = TRUE
+)
+
+
+cell <- df_rotated %>% 
+mutate(patch = coalesce(CD40, CD20, CD22, IgM)) %>% 
+select(x_rotated, y_rotated, z_rotated, patch) 
+
+write_csv(
+ cell,
+ here("car_t/output/SupplFigure9C_cell2.csv")
+)
+# Call the function with our data
+nn_df <- calculate_neighbor_patch_values(cell, k = 249)
+
+df_rotated$avg_neighbor_patch <- nn_df$avg_neighbor_patch
+patch_pl <- df_rotated %>%  
+arrange(avg_neighbor_patch) %>% 
+mutate(avg_neighbor_patch = ifelse(avg_neighbor_patch > 0.03, avg_neighbor_patch, 0)) %>% 
+ggplot(aes(x = x_rotated, y = y_rotated, color = avg_neighbor_patch)) +
+  geom_point(alpha = 0.4) +
+  scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+  theme_classic() +
+theme(aspect.ratio = 1) +
+theme(
+axis.title = element_blank(),
+axis.text = element_blank(),
+axis.ticks = element_blank(),
+axis.line = element_blank()) +
+ggtitle(one_patch) + NoLegend()
+ggsave("APPNOTE0003c/output/patched_cells/patch_no/one_patch/fig3e_avg_neighbor_patch.pdf", patch_pl, width = 10, height = 10)
+
+```
+
+
+### 2 patches
+
+```{r}
+#| label: suppl-fig-9c-2-patches
+#| echo: false
+#| code-fold: true
+
+#two_patch <- "cart_raji_1to1_24hrs_denoised_cea7f037b763e3f1"
+two_patch <- "cart_raji_1to1_24hrs_denoised_s1_5ea4aea6c897507b"
+pxl_data <- LoadCellGraphs(pxl_data, 
+                      cells = two_patch, 
+                      add_marker_counts = TRUE,
+                      add_layouts = TRUE)
+cg_two_patch <- CellGraphs(pxl_data)[[two_patch]]
+
+
+xyz_two_patch <- CellGraphData(cg_two_patch, "layout")$wpmds_3d %>%
+  bind_cols(CellGraphData(cg_two_patch, "counts")  %>%  as.matrix())
+
+df <- xyz_two_patch
+df_rotated <- rearrr::rotate_3d(
+  as.data.frame(df),
+  x_col = "x",
+  y_col = "y",
+  z_col = "z",
+  x_deg = 0,
+  y_deg = 0,
+  z_deg = 0,
+  origin = c(0, 0, 0),
+  keep_original = TRUE
+)
+
+cell <- df_rotated %>% 
+mutate(patch = coalesce(CD40, CD20, CD22, IgM)) %>% 
+select(x_rotated, y_rotated, z_rotated, patch) 
+
+write_csv(
+ cell,
+ here("car_t/output/SupplFigure9C_cell3.csv")
+)
+# Call the function with our data
+nn_df <- calculate_neighbor_patch_values(cell, k = 249)
+
+df_rotated$avg_neighbor_patch <- nn_df$avg_neighbor_patch
+patch_pl <- df_rotated %>%  
+arrange(avg_neighbor_patch) %>% 
+mutate(avg_neighbor_patch = ifelse(avg_neighbor_patch > 0.03, avg_neighbor_patch, 0)) %>% 
+ggplot(aes(x = x_rotated, y = y_rotated, color = avg_neighbor_patch)) +
+  geom_point(alpha = 0.4) +
+  scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+  theme_classic() +
+theme(aspect.ratio = 1) +
+theme(
+axis.title = element_blank(),
+axis.text = element_blank(),
+axis.ticks = element_blank(),
+axis.line = element_blank()) +
+ggtitle(two_patch) + NoLegend()
+ggsave("APPNOTE0003c/output/patched_cells/patch_no/two_patch/fig3e_avg_neighbor_patch.pdf", patch_pl, width = 10, height = 10)
+
+
+```
+
+
+
+### 3 patches
+
+```{r}
+#| label: suppl-fig-9c-3-patches
+#| echo: false
+#| code-fold: true
+
+three_patch <- "cart_raji_1to1_4hrs_denoised_s1_ed470f5afffa96c8"
+pxl_data <- LoadCellGraphs(pxl_data, 
+                      cells = three_patch, 
+                      add_marker_counts = TRUE,
+                      add_layouts = TRUE)
+cg_three_patch <- CellGraphs(pxl_data)[[three_patch]]
+
+
+xyz_three_patch <- CellGraphData(cg_three_patch, "layout")$wpmds_3d %>%
+  bind_cols(CellGraphData(cg_three_patch, "counts")  %>%  as.matrix())
+
+
+df <- xyz_three_patch
+df_rotated <- rearrr::rotate_3d(
+  as.data.frame(df),
+  x_col = "x",
+  y_col = "y",
+  z_col = "z",
+  x_deg = 240,
+  y_deg = 0,
+  z_deg = 0,
+  origin = c(0, 0, 0),
+  keep_original = TRUE
+)
+
+cell <- df_rotated %>% 
+mutate(patch = coalesce(CD40, CD20, CD22, IgM)) %>% 
+select(x_rotated, y_rotated, z_rotated, patch) 
+
+write_csv(
+ cell,
+ here("car_t/output/SupplFigure9C_cell4.csv")
+)
+nn_df <- calculate_neighbor_patch_values(cell, k = 249)
+
+df_rotated$avg_neighbor_patch <- nn_df$avg_neighbor_patch
+patch_pl <- df_rotated %>%  
+arrange(avg_neighbor_patch) %>% 
+mutate(avg_neighbor_patch = ifelse(avg_neighbor_patch > 0.045, avg_neighbor_patch, 0)) %>% 
+ggplot(aes(x = x_rotated, y = y_rotated, color = avg_neighbor_patch)) +
+  geom_point(alpha = 0.4) +
+  scale_color_gradientn(colors = c("grey", "#2955AE", "#1C3A76")) +
+  theme_classic() +
+theme(aspect.ratio = 1) +
+theme(
+axis.title = element_blank(),
+axis.text = element_blank(),
+axis.ticks = element_blank(),
+axis.line = element_blank()) +
+ggtitle(three_patch) + NoLegend()
+
+ggsave(paste0("APPNOTE0003c/output/patched_cells/patch_no/three_patch/fig3d_", three_patch, "_cts.pdf"), patch_pl, width = 10, height = 10)
+```
+
+```{r}
+#| label: fig-4-marker-lists
+#| echo: false
+#| code-fold: true
+
+markers_cd4 <- read_delim(here("car_t/data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
+filter(`CD4 T cells` == "x") %>%
+pull(Marker_id) 
+
+markers_cd8 <- read_delim(here("car_t/data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
+filter(`CD8 T cells` == "x") %>%
+pull(Marker_id) 
+markers_cd8 <- replace(markers_cd8, markers_cd8 == "TCRVD2", "TCRVd2")
+markers_cd8 <- replace(markers_cd8, markers_cd8 == "TCRVG9", "TCRVg9")
+```
+
+## Suppl Figure 9B: CD8 abundance heatmaps
+
+Outputs: `car_t/output/SupplFigure9B_*.csv`.
+
+```{r}
+#| label: suppl-fig-9b-abundance-heatmap
+
+# Set colors
+cols <-
+  c(
+    "#1F395F", 
+    "#496389", 
+    "#728BB1", 
+    "#AABAD1", 
+    "#DFE5EE", 
+    "#FFFFFF", 
+    "#FFE0EA", 
+    "#E9AABF", 
+    "#CD6F8D", 
+    "#A23F5E", 
+    "#781534")
+
+
+# Cd8 Heatmap
+cd8_hm_data <- FetchData(pxl_data, vars = c("condition", "manual_annotation", markers_cd8)) %>% 
+  filter(condition %in% c("cart_cells_only", "cart_raji_1to1_24hrs", "cart_raji_1to1_4hrs")) %>% 
+  filter(manual_annotation == "CD8") %>% 
+  pivot_longer(cols = all_of(markers_cd8), names_to = "marker", values_to = "expression") %>% 
+  group_by(condition, manual_annotation, marker) %>% 
+  summarise(median_expression = mean(expression), 
+            .groups = "drop") %>% 
+  pivot_wider(names_from = marker, values_from = median_expression) %>%
+  select(-manual_annotation) %>% 
+  column_to_rownames("condition")
+cd8_hm_data <- cd8_hm_data[c("cart_raji_1to1_24hrs", "cart_raji_1to1_4hrs", "cart_cells_only"),]
+
+write_csv(
+ cd8_hm_data |>
+ rownames_to_column("condition"),
+ here("car_t/output/SupplFigure9B_absolute.csv")
+)
+
+cd8_abundance_hm_absolute_ph <- ComplexHeatmap::pheatmap(as.matrix(cd8_hm_data), 
+                         color = cols[6:11], 
+                         cluster_rows = FALSE, 
+                         cluster_cols = TRUE,
+                         cellwidth = 10,
+                         cellheight = 10)
+# Draw once so we can extract column order (ComplexHeatmap S4 requires draw() before column_order())
+ComplexHeatmap::draw(cd8_abundance_hm_absolute_ph)
+col_order_absolute <- ComplexHeatmap::column_order(cd8_abundance_hm_absolute_ph)
+(cd8_abundance_hm_absolute <- ggplotify::as.ggplot(cd8_abundance_hm_absolute_ph) + ggtitle("CD8 Abundance Heatmap (absolute)"))
+
+
+# Get the baseline values (cart_cells_only)
+baseline_values <- cd8_hm_data["cart_cells_only", ]
+# Subtract the baseline from each row
+for (row_name in rownames(cd8_hm_data)) {
+  cd8_hm_data[row_name, ] <- cd8_hm_data[row_name, ] - baseline_values
+}
+
+# Add a note to the row names to indicate these are now relative values
+rownames(cd8_hm_data)[1:3] <- paste0(rownames(cd8_hm_data)[1:3], " (rel. to baseline)")
+
+# Clip values to -1 and 1
+cd8_hm_data[cd8_hm_data < -1] <- -1
+cd8_hm_data[cd8_hm_data > 1] <- 1
+
+# Use same column order as absolute heatmap (no re-clustering)
+cd8_hm_data <- cd8_hm_data[, col_order_absolute]
+
+write_csv(
+ cd8_hm_data |>
+ rownames_to_column("condition"),
+ here("car_t/output/SupplFigure9B_relative.csv")
+)
+
+cd8_abundance_hm <- ComplexHeatmap::pheatmap(as.matrix(cd8_hm_data), 
+                         color = cols, 
+                         cluster_rows = FALSE, 
+                         cluster_cols = FALSE,
+                         cellwidth = 10,
+                         cellheight = 10)
+(cd8_abundance_hm <- ggplotify::as.ggplot(cd8_abundance_hm) + ggtitle("CD8 Abundance Heatmap (no filter)"))
+```
+
+## Suppl Figure 9A: FMC63 colocalization heatmap
+
+Outputs: `car_t/output/SupplFigure9A.csv`.
+
+```{r}
+#| label: suppl-fig-9a-coloc-heatmap
+
+df <- ProximityScores(pxl_cart_fmc63, add_marker_counts = TRUE) %>% 
+  filter(count_1 > 100 & count_2 > 100) %>% 
+  group_by(marker_1, marker_2) %>% 
+  filter(n() > 5) %>% 
+  summarise(median_coloc = mean(log2_ratio),
+            .groups = "drop")
+
+
+cols <-
+  c(
+    "#1F395F", 
+    "#496389", 
+    "#728BB1", 
+    "#AABAD1", 
+    "#DFE5EE", 
+    "#FFFFFF", 
+    "#FFE0EA", 
+    "#E9AABF", 
+    "#CD6F8D", 
+    "#A23F5E", 
+    "#781534")
+
+
+hm <-ColocalizationHeatmap(df, value_col = "median_coloc", legend_range = c(-1,1), colors = cols) 
+hm_gg<- ggplotify::as.ggplot(hm) + 
+  theme(aspect.ratio = 1)
+
+# hm must be the Heatmap from ColocalizationHeatmap(...), not hm_gg
+ht <- ComplexHeatmap::draw(hm)
+
+row_ord <- ComplexHeatmap::row_order(ht)
+col_ord <- ComplexHeatmap::column_order(ht)
+if (is.list(row_ord)) row_ord <- row_ord[[1]]
+if (is.list(col_ord)) col_ord <- col_ord[[1]]
+
+m <- if (inherits(hm, "HeatmapList")) hm@ht_list[[1]]@matrix else hm@matrix
+
+hm_data <- as.data.frame(m)[row_ord, col_ord, drop = FALSE] |>
+  tibble::rownames_to_column("marker_1")
+
+write_csv(hm_data, here("car_t/output/SupplFigure9A.csv"))
+```
+

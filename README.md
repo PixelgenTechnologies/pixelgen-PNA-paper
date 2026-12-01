@@ -70,7 +70,6 @@ Public FASTQ, processed `.pxl`, and microscopy datasets are available from:
 
 - `data/sample_metadata.csv` — sample identifiers, `.pxl` filenames, conditions, and dataset tags
 - `data/annotation_hierarchy.csv` & `data/annotation_markers.csv` — PBMC hierarchical gating definitions (Fig. 3, Extended Data Fig. 3)
-- `data/CAR_markers_to_plot_250407.csv` — T-cell marker list for CAR-T abundance heatmaps (Supplementary Fig. 6b)
 - `data/proxiome-immuno-155-v2-roche.csv` — Proxiome Immuno 155 panel UniProt lookup for BioGRID benchmarking (Extended Data Fig. 2b; BioGRID v5.0.254 is downloaded automatically)
 
 ### Expected local paths for downloaded `.pxl` and external files

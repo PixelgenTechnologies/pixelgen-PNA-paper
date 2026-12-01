@@ -1,3 +1,6 @@
+# Supplementary Figure 2a, b & Supplementary Table 1:
+# Proximity score permutation stability across Raji cell-size quintiles (50-1,000 permutations)
+
 library(pixelatorR)
 library(here)
 library(patchwork)
@@ -7,6 +10,7 @@ library(tidyr)
 library(Seurat)
 library(ggrastr) # for geom_point_rast (rasterized points)
 here::i_am("raji/scripts/score_stability.R")
+dir.create(here("raji/output/score_stability"), recursive = TRUE, showWarnings = FALSE)
 
 
 ########################################################
@@ -64,7 +68,7 @@ pna_raji_sampled <- LoadCellGraphs(pna_raji_sampled)
 # Repeat the proximity score computation 100 times with different seeds
 # to assess stability; store each result (marker pairs + log2_ratio + component) in a list
 res_50_list <- lapply(seq_len(100), function(i) {
-    pixelatorRinternal::ComputeProximityScores(
+    pixelatorR::ComputeProximityScores(
         pna_raji_sampled,
         iterations = 50,
         seed = 123L + i, # different seed per run for independent replicates
@@ -77,7 +81,7 @@ saveRDS(res_50_list, here("raji/data_untracked/res_50_list.rds"))
 res_50_list <- readRDS(here("raji/data_untracked/res_50_list.rds"))
 
 res_100_list <- lapply(seq_len(100), function(i) {
-    pixelatorRinternal::ComputeProximityScores(
+    pixelatorR::ComputeProximityScores(
         pna_raji_sampled,
         iterations = 100,
         seed = 123L + i, # different seed per run for independent replicates
@@ -90,7 +94,7 @@ saveRDS(res_100_list, here("raji/data_untracked/res_100_list.rds"))
 res_100_list <- readRDS(here("raji/data_untracked/res_100_list.rds"))
 
 res_500_list <- lapply(seq_len(100), function(i) {
-    pixelatorRinternal::ComputeProximityScores(
+    pixelatorR::ComputeProximityScores(
         pna_raji_sampled,
         iterations = 500,
         seed = 123L + i,
@@ -103,7 +107,7 @@ saveRDS(res_500_list, here("raji/data_untracked/res_500_list.rds"))
 res_500_list <- readRDS(here("raji/data_untracked/res_500_list.rds"))
 
 res_1000_list <- lapply(seq_len(100), function(i) {
-    pixelatorRinternal::ComputeProximityScores(
+    pixelatorR::ComputeProximityScores(
         pna_raji_sampled,
         iterations = 1000,
         seed = 123L + i,
@@ -115,7 +119,7 @@ res_1000_list <- lapply(seq_len(100), function(i) {
 saveRDS(res_1000_list, here("raji/data_untracked/res_1000_list.rds"))
 
 res_250_list <- lapply(seq_len(100), function(i) {
-    pixelatorRinternal::ComputeProximityScores(
+    pixelatorR::ComputeProximityScores(
         pna_raji_sampled,
         iterations = 250,
         seed = 123L + i,

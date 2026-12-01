@@ -1,5 +1,5 @@
 ---
-title: "flow figure"
+title: "PNA manuscript Supplementary Figure 5d (Flow cytometry validation)"
 format:
   html:
     theme: cerulean
@@ -7,53 +7,45 @@ format:
     embed-resources: true
     code_folding: show
 date: "`r Sys.Date()`"
-editor_options: 
+editor_options:
   chunk_output_type: console
-  
 ---
 
-# 
-
-
+Reproduces **Supplementary Figure 5d** (correlation of cell-population proportions between PNA and flow cytometry across three PBMC donors).
 
 ```{r load_packages, include = FALSE, echo = FALSE, warning = FALSE, message = FALSE}
+library(here)
+here::i_am("scripts/flow figures.qmd")
 
-library(pixelatorR)
-library(Seurat)
-library(harmony)
 library(tidyverse)
-library(ggplotify)
-library(tidygraph)
-library(pcaMethods)
-library(pbapply)
-library(ggpubr)
-library(ggrastr)
-source("theme.R")
-source("utility.R")
+source(here("scripts/theme.R"))
+source(here("scripts/utility.R"))
+
+dir.create(here("results"), recursive = TRUE, showWarnings = FALSE)
 ```
 
-
-# Plotting
-
-## Proximity and abundance 
+# Flow vs PNA population sizes
 
 ```{r load_data, echo = FALSE, message = FALSE, warning = FALSE}
+plot_data <- read_csv(here("data/Flow validation.csv"))
 
-plot_data <- 
-  read_csv("../data/Flow validation.csv")
-
-plot_data %>% 
+p_flow <- plot_data %>%
   ggplot(aes(`flow %`, `PNA %`)) +
   geom_abline() +
   geom_point() +
-  geom_text(data = . %>% 
-              summarise(cor = cor(`flow %`, `PNA %`)),
-            aes(label = paste0("r = ", round(cor, 2))),
-            x = 10, y = 70, size = 4) +
+  geom_text(
+    data = . %>% summarise(cor = cor(`flow %`, `PNA %`)),
+    aes(label = paste0("r = ", round(cor, 2))),
+    x = 10,
+    y = 70,
+    size = 4
+  ) +
   theme_bw() +
   coord_fixed() +
   scale_x_continuous(limits = c(0, 75)) +
   scale_y_continuous(limits = c(0, 75)) +
-  labs(x = "Flow %", y = "PNA %") 
-ggsave("../results/flow_plot.pdf", width = 4, height = 3)
+  labs(x = "Flow %", y = "PNA %")
+
+p_flow
+ggsave(here("results/flow_plot.pdf"), p_flow, width = 4, height = 3)
 ```

@@ -1,5 +1,5 @@
 ---
-title: "microscopy figure"
+title: "PNA manuscript Extended Data Figure 1b (Membrane microscopy profile)"
 format:
   html:
     theme: cerulean
@@ -7,45 +7,34 @@ format:
     embed-resources: true
     code_folding: show
 date: "`r Sys.Date()`"
-editor_options: 
+editor_options:
   chunk_output_type: console
-  
 ---
 
-# 
-
-
+Reproduces **Extended Data Figure 1b** (fluorescence intensity profile across the plasma membrane).
 
 ```{r load_packages, include = FALSE, echo = FALSE, warning = FALSE, message = FALSE}
+library(here)
+here::i_am("scripts/microscopy figures.qmd")
 
-library(pixelatorR)
-library(Seurat)
-library(harmony)
 library(tidyverse)
-library(ggplotify)
-library(tidygraph)
-library(pcaMethods)
-library(pbapply)
-library(ggpubr)
-library(ggrastr)
-source("theme.R")
-source("utility.R")
+source(here("scripts/theme.R"))
+source(here("scripts/utility.R"))
+
+dir.create(here("results"), recursive = TRUE, showWarnings = FALSE)
 ```
 
-
-# Plotting
-
-## Proximity and abundance 
+# Membrane fluorescence profile
 
 ```{r load_data, echo = FALSE, message = FALSE, warning = FALSE}
+plot_data <- read_csv(here("data/microscopy_data_Values.csv"))
 
-plot_data <- 
-  read_csv("../data/microscopy_data_Values.csv")
-
-plot_data %>% 
+p_mic <- plot_data %>%
   ggplot(aes(`Distance_(microns)`, Gray_Value)) +
   geom_line() +
   theme_bw() +
   labs(x = "Distance (microns)", y = "Gray Value")
-ggsave("../results/microscopy_plot.pdf", width = 4, height = 3, dpi = 300)
+
+p_mic
+ggsave(here("results/microscopy_plot.pdf"), p_mic, width = 4, height = 3, dpi = 300)
 ```

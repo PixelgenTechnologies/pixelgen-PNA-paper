@@ -1,3 +1,6 @@
+# Supplementary Figure 1a, b & Supplementary Figure 9a:
+# PBMC molecule rank plot, node degree distribution, and cell-size histogram
+
 library(Seurat)
 library(here)
 library(pixelatorR)
@@ -6,6 +9,7 @@ library(dplyr)
 library(tidygraph)
 
 here::i_am("scripts/pbmc_molecule_rank_and_degree.R")
+dir.create(here("pbmc/output"), recursive = TRUE, showWarnings = FALSE)
 
 pg_data <- ReadPNA_Seurat(here(
     "pbmc/data_untracked/PNA062_unstim_PBMCs_1000cells_S02_S2.layout.pxl"

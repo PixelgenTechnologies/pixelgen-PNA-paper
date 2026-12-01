@@ -1,5 +1,5 @@
 ---
-title: "PNA manuscript Figure 4 (CAR-T)"
+title: "PNA manuscript Figure 4 & Supplementary Figures 6, 7 (CAR-T)"
 date: today
 format: 
   html:
@@ -14,7 +14,7 @@ execute:
     cache: true
 ---
 
-Reproduces Figure 4 and Supplementary Figure 9 (CAR-T / Raji coculture).
+Reproduces **Figure 4b–g**, **Supplementary Figure 6a–d**, and **Supplementary Figure 7** of *Cells as single-molecule protein proximity networks* (*Nature Methods*, `10.1038/s41592-026-03318-0`).
 
 # Setup
 
@@ -28,6 +28,8 @@ here::i_am("car_t/scripts/figure4.qmd")
 
 source(here("scripts/utility.R"))
 source(here("scripts/theme.R"))
+
+dir.create(here("car_t/output/patched_cells"), recursive = TRUE, showWarnings = FALSE)
 ```
 
 Load libraries
@@ -40,7 +42,6 @@ library(patchwork)
 library(ggplotify)
 library(ggplot2)
 library(pixelatorR)
-library(pixelatorRinternal)
 library(ggbeeswarm)
 library(Seurat)
 library(ggraph)
@@ -81,7 +82,7 @@ cols_neg <-
 ```
 
 
-Required local files for Supplementary Figure 9: `car_t/data/CAR_markers_to_plot_250407.csv` (semicolon-delimited marker list) and patch-count RDS files under `car_t/data/` (`patch_stats_list.rds`, `patch_stats_list_100.rds`, `patch_stats_list_400.rds`).
+The CAR marker subset table is tracked at `data/CAR_markers_to_plot_250407.csv`. Patch-count RDS caches (`patch_stats_list.rds`, `patch_stats_list_100.rds`, `patch_stats_list_400.rds`) are generated automatically under `car_t/data/` if not already present.
 
 # Figure 4 (CAR-T)
 
@@ -97,17 +98,17 @@ Inputs: denoised CAR-T PXL files.
 
 data_files <- c(
 
-    cart_cells_only_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_S01_S1.layout.pxl"),
-    cart_raji_1to1_4hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
-    cart_raji_5to1_4hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
-    cart_raji_1to1_24hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
-    cart_raji_5to1_24hrs_denoised_s1 = here("/Volumes/T9/CART_denoised/PNA065_CARTcells_Raji_24hrs_5to1_S03_S6.layout.pxl"),
+    cart_cells_only_denoised_s1 = here("car_t/data/denoised/analysis/PNA065_CARTcells_S01_S1.layout.pxl"),
+    cart_raji_1to1_4hrs_denoised_s1 = here("car_t/data/denoised/analysis/PNA065_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
+    cart_raji_5to1_4hrs_denoised_s1 = here("car_t/data/denoised/analysis/PNA065_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
+    cart_raji_1to1_24hrs_denoised_s1 = here("car_t/data/denoised/analysis/PNA065_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
+    cart_raji_5to1_24hrs_denoised_s1 = here("car_t/data/denoised/analysis/PNA065_CARTcells_Raji_24hrs_5to1_S03_S6.layout.pxl"),
 
-    cart_cells_only_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_S01_S1.layout.pxl"),
-    cart_raji_1to1_4hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
-    cart_raji_5to1_4hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
-    cart_raji_1to1_24hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
-    cart_raji_5to1_24hrs_denoised_s2 = here("/Volumes/T9/CART_denoised/batch2/PNA066_CARTcells_Raji_24hrs_5to1_S06_S6.layout.pxl")
+    cart_cells_only_denoised_s2 = here("car_t/data/denoised/analysis/PNA066_CARTcells_S01_S1.layout.pxl"),
+    cart_raji_1to1_4hrs_denoised_s2 = here("car_t/data/denoised/analysis/PNA066_CARTcells_Raji_4hrs_1to1_S02_S2.layout.pxl"),
+    cart_raji_5to1_4hrs_denoised_s2 = here("car_t/data/denoised/analysis/PNA066_CARTcells_Raji_4hrs_5to1_S03_S3.layout.pxl"),
+    cart_raji_1to1_24hrs_denoised_s2 = here("car_t/data/denoised/analysis/PNA066_CARTcells_Raji_24hrs_1to1_S05_S5.layout.pxl"),
+    cart_raji_5to1_24hrs_denoised_s2 = here("car_t/data/denoised/analysis/PNA066_CARTcells_Raji_24hrs_5to1_S06_S6.layout.pxl")
 
   )
 
@@ -346,7 +347,7 @@ g  |>
   as_tibble() |>
   filter(group_from == "FMC63") |>
   select(marker_1, marker_2, median_coloc) |>
-  write_csv(here("raji/output/Fig4B.csv"))
+  write_csv(here("car_t/output/Fig4B.csv"))
 
 ```
 
@@ -418,7 +419,7 @@ cd8_fmc63_seg
     as_tibble() |>
     filter(group_from == "FMC63") |>
     select(marker_1, marker_2, median_coloc) |>
-  write_csv(here("raji/output/Fig4c.csv"))
+  write_csv(here("car_t/output/Fig4C.csv"))
 
 ```
 
@@ -524,11 +525,11 @@ cd8_p <- df_rotated |>
 
 df_rotated |>
   select(x,y,z, CD54, CD40, CD8) |>
-  write_csv(here("raji/output/Fig4E.csv"))
+  write_csv(here("car_t/output/Fig4E.csv"))
 
 ```
 
-## Figure 4F
+## Figure 4F & Supplementary Figure 7: Coculture proximity heatmaps
 
 Outputs: `car_t/output/Fig4Fa.csv`, `car_t/output/Fig4Fb.csv`.
 
@@ -831,8 +832,58 @@ cd8_cells <- FetchData(pxl_data, vars = c("manual_annotation", "condition", "CD2
   TRUE ~ "other"
 )) %>%  rownames_to_column(var = "cell_id")
 
-# Precomputed patch stats (legacy parallel computation removed)
-res <- readRDS(here("/Users/vincent/Desktop/Pixelgen/pixelgen-appnotes/APPNOTE0003c/data_untracked/patch_stats_list.rds"))
+# Compute or load precomputed patch statistics across CD8+ T cells.
+# Patches are detected by expanding the 2-hop neighborhood around B-cell markers
+# (CD40, CD20, CD22), splitting weakly connected components with Leiden (res = 0.01),
+# and retaining patches above the node-count threshold (200 for Fig. 4g; 100 and 400
+# for sensitivity in Supplementary Fig. 6d).
+compute_or_load_patch_stats <- function(
+  seurat_obj,
+  cell_ids,
+  patch_nodes_threshold,
+  rds_path
+) {
+  if (file.exists(rds_path)) {
+    return(readRDS(rds_path))
+  }
+  dir.create(dirname(rds_path), recursive = TRUE, showWarnings = FALSE)
+  cell_chunks <- split(cell_ids, ceiling(seq_along(cell_ids) / 50))
+  patch_stats_list <- parallel::mclapply(cell_chunks, function(cell_chunk) {
+    tmp_obj <- LoadCellGraphs(
+      seurat_obj,
+      cells = cell_chunk,
+      add_marker_counts = TRUE,
+      add_layouts = TRUE
+    )
+    tmp_cg_list <- CellGraphs(tmp_obj)[cell_chunk]
+    patch_list <- lapply(tmp_cg_list, function(cg) {
+      tryCatch(
+        patch_detection(
+          cg,
+          patch_markers = c("CD40", "CD20", "CD22"),
+          k = 2L,
+          leiden_resolution = 0.01,
+          patch_nodes_threshold = patch_nodes_threshold,
+          verbose = FALSE
+        ),
+        error = function(e) NULL
+      )
+    })
+    lapply(patch_list, function(p) {
+      tryCatch(table(p@cellgraph %N>% pull(patch)), error = function(e) NULL)
+    })
+  })
+  res_out <- purrr::flatten(patch_stats_list)
+  saveRDS(res_out, rds_path)
+  res_out
+}
+
+res <- compute_or_load_patch_stats(
+  seurat_obj = pxl_data,
+  cell_ids = cd8_cells$cell_id,
+  patch_nodes_threshold = 200,
+  rds_path = here("car_t/data/patch_stats_list.rds")
+)
 
 no_of_patches <- sapply(res, length)
 
@@ -938,16 +989,31 @@ write_csv(here("car_t/output/Fig4G.csv"))
 
 ```
 
-## Suppl Figure 9D: Patch threshold comparison
+## Supplementary Figure 6d: Patch threshold comparison
 
 Outputs: `car_t/output/SupplFigure9D.csv`.
 
 ```{r}
 #| label: suppl-fig-9d-patch-thresholds
 
-res_100 <- readRDS(here("/Volumes/T9/Vincent/pixelgen-PNA-paper/car_t/data/patch_stats_list_100.rds"))
-res_200 <- readRDS(here("/Users/vincent/Desktop/Pixelgen/pixelgen-appnotes/APPNOTE0003c/data_untracked/patch_stats_list.rds"))
-res_400 <- readRDS(here("/Volumes/T9/Vincent/pixelgen-PNA-paper/car_t/data/patch_stats_list_400.rds"))
+res_100 <- compute_or_load_patch_stats(
+  seurat_obj = pxl_data,
+  cell_ids = cd8_cells$cell_id,
+  patch_nodes_threshold = 100,
+  rds_path = here("car_t/data/patch_stats_list_100.rds")
+)
+res_200 <- compute_or_load_patch_stats(
+  seurat_obj = pxl_data,
+  cell_ids = cd8_cells$cell_id,
+  patch_nodes_threshold = 200,
+  rds_path = here("car_t/data/patch_stats_list.rds")
+)
+res_400 <- compute_or_load_patch_stats(
+  seurat_obj = pxl_data,
+  cell_ids = cd8_cells$cell_id,
+  patch_nodes_threshold = 400,
+  rds_path = here("car_t/data/patch_stats_list_400.rds")
+)
 
 
 no_of_patches_100 <- sapply(res_100, length)
@@ -1054,7 +1120,7 @@ patch_numbers_df <- read_csv(here("car_t/output/SupplFigure9D.csv"))
 ```
 
 
-## Suppl Figure 9C: Example patched cells
+## Supplementary Figure 6c: Example patched cells
 
 Outputs: `car_t/output/SupplFigure9C_cell*.csv`.
 
@@ -1121,7 +1187,7 @@ axis.line = element_blank()) +
 ggtitle(no_patch) + NoLegend()
 
 
-ggsave(paste0("APPNOTE0003c/output/patched_cells/patch_no/no_patch/fig3e_", no_patch, "_cts.pdf"), patch_pl, width = 10, height = 10)
+ggsave(here(paste0("car_t/output/patched_cells/no_patch_", no_patch, "_cts.pdf")), patch_pl, width = 10, height = 10)
 
 ```
 
@@ -1186,7 +1252,7 @@ axis.text = element_blank(),
 axis.ticks = element_blank(),
 axis.line = element_blank()) +
 ggtitle(one_patch) + NoLegend()
-ggsave("APPNOTE0003c/output/patched_cells/patch_no/one_patch/fig3e_avg_neighbor_patch.pdf", patch_pl, width = 10, height = 10)
+ggsave(here("car_t/output/patched_cells/one_patch_avg_neighbor_patch.pdf"), patch_pl, width = 10, height = 10)
 
 ```
 
@@ -1249,7 +1315,7 @@ axis.text = element_blank(),
 axis.ticks = element_blank(),
 axis.line = element_blank()) +
 ggtitle(two_patch) + NoLegend()
-ggsave("APPNOTE0003c/output/patched_cells/patch_no/two_patch/fig3e_avg_neighbor_patch.pdf", patch_pl, width = 10, height = 10)
+ggsave(here("car_t/output/patched_cells/two_patch_avg_neighbor_patch.pdf"), patch_pl, width = 10, height = 10)
 
 
 ```
@@ -1314,7 +1380,7 @@ axis.ticks = element_blank(),
 axis.line = element_blank()) +
 ggtitle(three_patch) + NoLegend()
 
-ggsave(paste0("APPNOTE0003c/output/patched_cells/patch_no/three_patch/fig3d_", three_patch, "_cts.pdf"), patch_pl, width = 10, height = 10)
+ggsave(here(paste0("car_t/output/patched_cells/three_patch_", three_patch, "_cts.pdf")), patch_pl, width = 10, height = 10)
 ```
 
 ```{r}
@@ -1322,18 +1388,18 @@ ggsave(paste0("APPNOTE0003c/output/patched_cells/patch_no/three_patch/fig3d_", t
 #| echo: false
 #| code-fold: true
 
-markers_cd4 <- read_delim(here("car_t/data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
+markers_cd4 <- read_delim(here("data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
 filter(`CD4 T cells` == "x") %>%
 pull(Marker_id) 
 
-markers_cd8 <- read_delim(here("car_t/data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
+markers_cd8 <- read_delim(here("data/CAR_markers_to_plot_250407.csv"), delim = ";", col_select = c(1,3,4), trim_ws = TRUE)  %>%  
 filter(`CD8 T cells` == "x") %>%
 pull(Marker_id) 
 markers_cd8 <- replace(markers_cd8, markers_cd8 == "TCRVD2", "TCRVd2")
 markers_cd8 <- replace(markers_cd8, markers_cd8 == "TCRVG9", "TCRVg9")
 ```
 
-## Suppl Figure 9B: CD8 abundance heatmaps
+## Supplementary Figure 6b: CD8 abundance heatmaps
 
 Outputs: `car_t/output/SupplFigure9B_*.csv`.
 
@@ -1419,7 +1485,7 @@ cd8_abundance_hm <- ComplexHeatmap::pheatmap(as.matrix(cd8_hm_data),
 (cd8_abundance_hm <- ggplotify::as.ggplot(cd8_abundance_hm) + ggtitle("CD8 Abundance Heatmap (no filter)"))
 ```
 
-## Suppl Figure 9A: FMC63 colocalization heatmap
+## Supplementary Figure 6a: FMC63 colocalization heatmap
 
 Outputs: `car_t/output/SupplFigure9A.csv`.
 

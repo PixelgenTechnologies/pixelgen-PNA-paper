@@ -1,5 +1,5 @@
 ---
-title: "PNA manuscript Figure 2 (Raji)"
+title: "PNA manuscript Figure 2 & Supplementary Figure 3d (Raji)"
 date: today
 format: 
   html:
@@ -14,7 +14,7 @@ execute:
     cache: true
 ---
 
-Reproduces Figure 2 and Supplementary Figure 5D (Raji spatial landscape).
+Reproduces **Figure 2a–c, e** and **Supplementary Figure 3d** of *Cells as single-molecule protein proximity networks* (*Nature Methods*, `10.1038/s41592-026-03318-0`).
 
 # Setup
 
@@ -28,6 +28,8 @@ here::i_am("raji/scripts/figure2.qmd")
 
 source(here("scripts/utility.R"))
 source(here("scripts/theme.R"))
+
+dir.create(here("raji/output/marker_interactions"), recursive = TRUE, showWarnings = FALSE)
 ```
 
 Load libraries
@@ -40,7 +42,6 @@ library(patchwork)
 library(ggplotify)
 library(ggplot2)
 library(pixelatorR)
-library(pixelatorRinternal)
 library(ggbeeswarm)
 library(Seurat)
 library(ggraph)
@@ -90,7 +91,7 @@ Inputs: Raji PXL file.
 ```{r}
 #| label: fig-2-load-data
 
-pxl_file_path <- here("/Volumes/T9/Vincent/pixelgen-PNA-paper/raji/data_untracked/PNA062_Raji_1000cells_S06_S6.analysis.pxl")
+pxl_file_path <- here("raji/data_untracked/PNA062_Raji_1000cells_S06_S6.analysis.pxl")
 
 pg_data <- ReadPNA_Seurat(pxl_file_path)
 pg_data
@@ -385,7 +386,7 @@ cd40_dist$data |>
  write_csv(here(glue::glue("raji/output/Fig2c.csv")))
 ```
 
-## Suppl Figure 5D: Outlier characterization
+## Supplementary Figure 3d: Outlier characterization
 
 Related to Figure 2C outliers.
 

@@ -244,7 +244,7 @@ patch_detection <- function(
 
     # Get adjacency matrix
     A <- cg@cellgraph %>% igraph::as_adjacency_matrix()
-    A_exp <- pixelatorRinternal::expand_adjacency_matrix(A, k = k)
+    A_exp <- pixelatorR::expand_adjacency_matrix(A, k = k)
     patch_nodes <- (cg@counts[, patch_markers, drop = FALSE] %>%
         Matrix::rowSums()) ==
         1
@@ -611,5 +611,46 @@ create_metric_violins <- function(data, metrics) {
         scale_y_log10(expand = expansion(mult = c(0.05, 0.1))) + # Increased upper expansion to make room for labels
         theme_bw()
 }
+
+#' Compute UMI-pair edge overlap and Jaccard similarity between two PNA edgelists
+#'
+#' Used to pair single-cell components sequenced on both Illumina SBS and Roche SBX
+#' (Extended Data Fig. 4).
+calculate_component_overlap <- function(
+    edgelist1,
+    edgelist2,
+    join_columns = c("umi1", "umi2")
+) {
+    select_func <- function(tbl) dplyr::select(tbl, dplyr::all_of(join_columns), component)
+    edgelist1 <- select_func(edgelist1)
+    edgelist2 <- select_func(edgelist2)
+
+    overlap <- dplyr::full_join(
+        edgelist1,
+        edgelist2,
+        by = join_columns,
+        relationship = "many-to-many",
+        suffix = c("_1", "_2")
+    ) %>%
+        dplyr::group_by(component_1, component_2) %>%
+        dplyr::count() %>%
+        dplyr::ungroup()
+
+    overlap %>%
+        dplyr::group_by(component_1) %>%
+        dplyr::mutate(n_1 = sum(n)) %>%
+        dplyr::group_by(component_2) %>%
+        dplyr::mutate(n_2 = sum(n)) %>%
+        dplyr::ungroup() %>%
+        dplyr::mutate(
+            jaccard = n / (n_1 + n_2 - n),
+            max_overlap = n / pmin(n_1, n_2),
+            overlap_1 = n / n_1,
+            overlap_2 = n / n_2
+        ) %>%
+        dplyr::collect() %>%
+        dplyr::arrange(component_1, component_2)
+}
+
 
 

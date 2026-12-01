@@ -1,5 +1,5 @@
 ---
-title: "PNA manuscript MPX vs PNA figures"
+title: "PNA manuscript Extended Data Figure 2 (MPX vs PNA)"
 date: today
 format: 
   html:
@@ -14,9 +14,9 @@ execute:
     cache: true
 ---
 
-Reproduces Supplementary Figure 3 and Extended Figure 2E (MPX vs PNA PBMC comparison).
+Reproduces **Extended Data Figure 2a–f** (MPX vs PNA PBMC comparison) of *Cells as single-molecule protein proximity networks* (*Nature Methods*, `10.1038/s41592-026-03318-0`).
 
-The known-interaction panel lookup CSV is expected at `output/mpx_vs_pna/data/proxiome-immuno-155-v2-roche.csv`.
+The Proxiome Immuno 155 UniProt lookup CSV is tracked at `data/proxiome-immuno-155-v2-roche.csv`.
 
 # Setup
 
@@ -30,6 +30,9 @@ here::i_am("scripts/mpx_vs_pna_figures.qmd")
 
 source(here("scripts/utility.R"))
 source(here("scripts/theme.R"))
+
+dir.create(here("output/mpx_vs_pna/data"), recursive = TRUE, showWarnings = FALSE)
+dir.create(here("output/mpx_vs_pna/output"), recursive = TRUE, showWarnings = FALSE)
 ```
 
 Load libraries
@@ -42,7 +45,6 @@ library(patchwork)
 library(ggplotify)
 library(ggplot2)
 library(pixelatorR)
-library(pixelatorRinternal)
 library(ggbeeswarm)
 library(Seurat)
 library(ggraph)
@@ -55,9 +57,9 @@ library(ggpubr)
 library(harmony)
 ```
 
-# MPX vs PNA / Extended Figures
+# Extended Data Figure 2 (MPX vs PNA)
 
-Suppl Fig 3* and Fig 2 extended panels comparing MPX and PNA.
+Comparison of MPX and PNA technologies across PBMC immune populations (Extended Data Fig. 2a–f).
 
 Preprocess
 
@@ -295,7 +297,7 @@ saveRDS(pna_pbmc, here("output/mpx_vs_pna/data/pna_pbmc_annotated.rds"))
 
 ```
 
-## Suppl Fig 3B: CD11a–CD18 colocalization by cell type
+## Extended Data Fig. 2c: Known interaction colocalization by cell type
 
 Outputs: `mpx_vs_pna/output/Fig2c_extended.csv`.
 
@@ -435,12 +437,12 @@ data_pna_2 <- col_scores_pna %>%
 
  data_combined <- bind_rows(data_mpx_1, data_pna_1, data_mpx_2, data_pna_2)
 
-dir.create(here("mpx_vs_pna/output"), recursive = TRUE, showWarnings = FALSE)
+dir.create(here("output/mpx_vs_pna/output"), recursive = TRUE, showWarnings = FALSE)
  data_combined %>%
- write_csv(here("mpx_vs_pna/output/Fig2c_extended.csv"))
+ write_csv(here("output/mpx_vs_pna/output/Fig2c_extended.csv"))
 ```
 
-## Suppl Fig 3F: Spatial measurement units (QC)
+## Extended Data Fig. 2f: Spatial measurement units (QC)
 
 Outputs: `mpx_vs_pna/output/Fig2f_extended.csv`.
 
@@ -483,11 +485,11 @@ p_units <- mpx_pbmc[[]] %>%
         plot.margin = margin(10, 14, 10, 14)
     )
 
-write_csv(p_units@data, here("mpx_vs_pna/output/Fig2f_extended.csv"))
+write_csv(p_units@data, here("output/mpx_vs_pna/output/Fig2f_extended.csv"))
 
 ```
 
-## Suppl Fig 3B (heatmap): Colocalization heatmap and known interactions
+## Extended Data Fig. 2b: Colocalization heatmap and BioGRID known interactions
 
 Outputs: `mpx_vs_pna/output/Fig2b_extended.csv`.
 
@@ -662,7 +664,7 @@ pna_hm_data_symmetric_common <- pna_hm_data_symmetric %>%
 
 # Marker name to UniProt ID lookup (panel CSV: marker_id and alt_id both map to uniprot_id)
 marker_uniprot_lookup <- read.csv(
-    here("output/mpx_vs_pna/data/proxiome-immuno-155-v2-roche.csv"),
+    here("data/proxiome-immuno-155-v2-roche.csv"),
     skip = 8
 )
 
@@ -711,12 +713,8 @@ hm_data_common <- mpx_hm_data_symmetric_common %>%
     ) %>%
     select(-marker_1_ch, -marker_2_ch)
 
-# Read known interactions
+# Read known interactions from BioGRID Release 5.0.254
 known_interactions_hs <- (\(u){z<-tempfile(fileext=".zip"); utils::download.file(u,z,mode="wb",method="libcurl",quiet=FALSE); stopifnot(file.exists(z), file.info(z)$size>1e6); f<-utils::unzip(z,list=TRUE)$Name; hs<-f[grepl("Homo_sapiens.*\\.mitab\\.txt$",f)][1]; readr::read_tsv(unz(z,hs),col_names=TRUE)})("https://downloads.thebiogrid.org/Download/BioGRID/Release-Archive/BIOGRID-5.0.254/BIOGRID-ORGANISM-5.0.254.mitab.zip")
-#known_interactions_hs <- readr::read_tsv(
-#    "/Users/vincent/Downloads/BIOGRID-ORGANISM-5.0.254.mitab/BIOGRID-ORGANISM-Homo_sapiens-5.0.254.mitab.txt",
-#    col_names = TRUE
-#)
 
 # Extract "uniprot/swiss-prot:" and following characters until "|" (or end of string)
 known_interactions_simple <- known_interactions_hs %>%
@@ -841,10 +839,10 @@ p_known <- shared_pairs %>%
     labs(x = "Interaction", y = "Mean colocalization") +
     violin_theme()
 
-write_csv(p_known@data, here("mpx_vs_pna/output/Fig2b_extended.csv"))
+write_csv(p_known@data, here("output/mpx_vs_pna/output/Fig2b_extended.csv"))
 ```
 
-## Suppl Fig 3D: Degree distribution
+## Extended Data Fig. 2d: Degree distribution
 
 Outputs: `mpx_vs_pna/output/Fig2d_extended.csv`.
 
@@ -969,7 +967,7 @@ median_degree_pna <- median(bind_rows(degree_list_pna)$degree)
         fill = "Method"
     ))
 
-write_csv(data_to_plot, here("mpx_vs_pna/output/Fig2d_extended.csv"))
+write_csv(data_to_plot, here("output/mpx_vs_pna/output/Fig2d_extended.csv"))
 
 ggsave(
     here("output/mpx_vs_pna/output/degree_distribution_all.pdf"),
@@ -980,7 +978,7 @@ ggsave(
 ```
 
 
-## Suppl Fig 3A: Colocalization vs sample size
+## Extended Data Fig. 2a: Colocalization vs sample size
 
 Outputs: `output/mpx_vs_pna/output/SupplFigure3A.csv`.
 
@@ -1139,7 +1137,7 @@ data_to_plot %>%
 
 ```
 
-## Extended Figure 2E
+## Extended Data Fig. 2e: Representative single-cell 3D layouts
 
 ```{r}
 

@@ -1,5 +1,6 @@
 docs/
-data/
+data/*
+!data/*.csv
 .Rproj.user
 .Rhistory
 .RData
@@ -7,7 +8,13 @@ data/
 .Ruserdata
 data_untracked/
 *.pxl
+*.rds
+*.h5ad
 results/
+output/
+car_t/data/
+car_t/output/
+pbmc/output/
 roche/results/
 raji/output/
 *.gif

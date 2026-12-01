@@ -1,5 +1,5 @@
 ---
-title: "Annotation of PBMCs"
+title: "PNA manuscript Figure 3, Extended Data Figure 3 & Supplementary Figures 4, 5a, 9c (PBMC annotation)"
 format:
   html:
     theme: cerulean
@@ -11,9 +11,9 @@ editor_options:
   chunk_output_type: console
 params: 
 
-  sample_sheet: "../data/sample_metadata.csv"
-  data_folder: "../data/"
-  save_folder: "../results/pbmc_results/"
+  sample_sheet: "data/sample_metadata.csv"
+  data_folder: "data"
+  save_folder: "results/pbmc_results"
   control_markers: "c('mIgG1', 'mIgG2a', 'mIgG2b')"
   molecule_rank_cutoff: 20000
   tau_dispersion_cutoff: 0.925
@@ -28,6 +28,9 @@ params:
 
 ```{r load_packages, include = FALSE, echo = FALSE, warning = FALSE, message = FALSE}
 
+library(here)
+here::i_am("scripts/pbmc_analysis.qmd")
+
 library(pixelatorR)
 library(Seurat)
 library(harmony)
@@ -36,8 +39,8 @@ library(ggplotify)
 library(tidygraph)
 library(pcaMethods)
 library(pbapply)
-source("theme.R")
-source("utility.R")
+source(here("scripts/theme.R"))
+source(here("scripts/utility.R"))
 ```
 
 
@@ -48,8 +51,11 @@ source("utility.R")
 # --- Experiment parameters ---
 
 
-# Assign parameters to variables
-data_folder <- params$data_folder
+# Assign parameters to variables (resolved relative to repository root)
+data_folder <- paste0(here(params$data_folder), "/")
+save_folder <- paste0(here(params$save_folder), "/")
+dir.create(save_folder, recursive = TRUE, showWarnings = FALSE)
+
 control_markers <-
   eval(parse(text = params$control_markers))
 molecule_rank_cutoff <- params$molecule_rank_cutoff
@@ -60,7 +66,7 @@ clustering_resolution <- params$clustering_resolution
 
 # load sample settings
 sample_sheet <- 
-  read_csv(params$sample_sheet) %>% 
+  read_csv(here(params$sample_sheet)) %>% 
   filter(sample_alias %in% c("Resting_PBMC"),
          dataset == "QC")
 
@@ -151,7 +157,7 @@ pg_data %>%
     y = "Number of protein molecules",
     title = "Molecule rank plot")
 ggsave(
-  filename = paste0(params$save_folder, "molecule_rank_plot.pdf"),
+  filename = paste0(save_folder, "molecule_rank_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -173,7 +179,7 @@ pg_data[[]] %>%
   labs(x = "",
        y = "Number of molecules")
 ggsave(
-  filename = paste0(params$save_folder, "molecules_by_condition.pdf"),
+  filename = paste0(save_folder, "molecules_by_condition.pdf"),
   width = 8,
   height = 5
 )
@@ -208,7 +214,7 @@ pg_data[[]] %>%
        y = "Number of molecules",
        x = "Tau")
 ggsave(
-  filename = paste0(params$save_folder, "dispersion_plot.pdf"),
+  filename = paste0(save_folder, "dispersion_plot.pdf"),
   width = 8,
   height = 8
 )
@@ -240,7 +246,7 @@ pg_data[[]] %>%
         panel.grid = element_blank()) +
   labs(x = NULL, y = "Percent control markers")
 ggsave(
-  filename = paste0(params$save_folder, "control_markers_plot.pdf"),
+  filename = paste0(save_folder, "control_markers_plot.pdf"),
   width = 8,
   height = 8
 )
@@ -260,7 +266,7 @@ pg_data %>%
     y = "Number of protein molecules",
     title = "Molecule rank plot")
 ggsave(
-  filename = paste0(params$save_folder, "molecule_rank_plot_control_markers.pdf"),
+  filename = paste0(save_folder, "molecule_rank_plot_control_markers.pdf"),
   width = 8,
   height = 8
 )
@@ -332,7 +338,7 @@ p2 <-
 
 p2 / p1
 ggsave(
-  filename = paste0(params$save_folder, "cell_filtering_plot.pdf"),
+  filename = paste0(save_folder, "cell_filtering_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -390,7 +396,7 @@ plot_data %>%
         panel.grid = element_blank()) +
   labs(x = NULL, y = "Reads per cell")
 ggsave(
-  filename = paste0(params$save_folder, "reads_per_cell_plot.pdf"),
+  filename = paste0(save_folder, "reads_per_cell_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -450,7 +456,7 @@ p <-
 
 print(p)
 ggsave(
-  filename = paste0(params$save_folder, "mean_coreness_plot.pdf"),
+  filename = paste0(save_folder, "mean_coreness_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -478,7 +484,7 @@ p <-
 print(p)
 
 ggsave(
-  filename = paste0(params$save_folder, "dangling_nodes_plot.pdf"),
+  filename = paste0(save_folder, "dangling_nodes_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -507,7 +513,7 @@ p <-
 print(p)
 
 ggsave(
-  filename = paste0(params$save_folder, "well_connected_nodes_plot.pdf"),
+  filename = paste0(save_folder, "well_connected_nodes_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -554,7 +560,7 @@ p <-
 print(p)
 
 ggsave(
-  filename = paste0(params$save_folder, "control_markers_plot.pdf"),
+  filename = paste0(save_folder, "control_markers_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -578,7 +584,7 @@ p <-
 
 print(p)
 ggsave(
-  filename = paste0(params$save_folder, "control_markers_counts_plot.pdf"),
+  filename = paste0(save_folder, "control_markers_counts_plot.pdf"),
   width = 8,
   height = 5
 )
@@ -751,7 +757,7 @@ plot_data %>%
   theme(panel.grid = element_blank()) +
   labs(x = "Number of molecules", y = "Number of cells", title = "Cell size distribution")
 ggsave(
-  filename = paste0(params$save_folder, "cell_size_distribution.pdf"),
+  filename = paste0(save_folder, "cell_size_distribution.pdf"),
   width = 4,
   height = 4
 )
@@ -865,7 +871,7 @@ library(ggraph)
 
 # Plot the gate hierarchy
 annotation_hierarchy <- 
-  read_csv("../data/annotation_hierarchy.csv") 
+  read_csv(here("data/annotation_hierarchy.csv")) 
 
 annotation_hierarchy_graph <- 
   annotation_hierarchy %>% 
@@ -901,7 +907,7 @@ annotation_hierarchy_graph %>%
   theme_void()
 
 ggsave(
-  filename = paste0(params$save_folder, "annotation_hierarchy_plot.pdf"),
+  filename = paste0(save_folder, "annotation_hierarchy_plot.pdf"),
   width = 10,
   height = 5
 )
@@ -936,7 +942,7 @@ annotation_hierarchy_graph %>%
   theme_void()
 
 ggsave(
-  filename = paste0(params$save_folder, "annotation_hierarchy_plot2.pdf"),
+  filename = paste0(save_folder, "annotation_hierarchy_plot2.pdf"),
   width = 10,
   height = 5
 )
@@ -962,7 +968,7 @@ DensityScatterPlot(pg_data_annotated,
                    marker1 = "CD41", 
                    marker2 = "CD45")
 ggsave(
-  filename = paste0(params$save_folder, "CD41_CD45_gate.pdf"),
+  filename = paste0(save_folder, "CD41_CD45_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -989,7 +995,7 @@ pg_data_annotated %>%
                      marker1 = "CD4", 
                      marker2 = "CD3e")
 ggsave(
-  filename = paste0(params$save_folder, "CD4_CD3e_quant_gate.pdf"),
+  filename = paste0(save_folder, "CD4_CD3e_quant_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1004,7 +1010,7 @@ pg_data_annotated %>%
                      marker1 = "CD8", 
                      marker2 = "CD3e")
 ggsave(
-  filename = paste0(params$save_folder, "CD8_CD3e_quant_gate.pdf"),
+  filename = paste0(save_folder, "CD8_CD3e_quant_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1021,7 +1027,7 @@ pg_data_annotated %>%
                      marker1 = "CD8", 
                      marker2 = "CD4")
 ggsave(
-  filename = paste0(params$save_folder, "CD8_CD4_CD3pos_quant_gate.pdf"),
+  filename = paste0(save_folder, "CD8_CD4_CD3pos_quant_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1043,7 +1049,7 @@ pg_data_annotated %>%
                      marker1 = "CD2", 
                      marker2 = "CD3e")
 ggsave(
-  filename = paste0(params$save_folder, "CD2_CD3e_gate.pdf"),
+  filename = paste0(save_folder, "CD2_CD3e_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1059,7 +1065,7 @@ pg_data_annotated %>%
                      marker1 = "CD3e", 
                      marker2 = "CD56")
 ggsave(
-  filename = paste0(params$save_folder, "CD3e_CD56_gate.pdf"),
+  filename = paste0(save_folder, "CD3e_CD56_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1075,7 +1081,7 @@ pg_data_annotated %>%
                      marker1 = "CD337", 
                      marker2 = "CD335")
 ggsave(
-  filename = paste0(params$save_folder, "CD337_CD335_gate.pdf"),
+  filename = paste0(save_folder, "CD337_CD335_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1104,7 +1110,7 @@ pg_data_annotated %>%
                      marker1 = "CD3e", 
                      marker2 = "CD19")
 ggsave(
-  filename = paste0(params$save_folder, "CD3e_CD19_gate.pdf"),
+  filename = paste0(save_folder, "CD3e_CD19_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1118,7 +1124,7 @@ pg_data_annotated %>%
                      marker1 = "CD3e", 
                      marker2 = "CD20")
 ggsave(
-  filename = paste0(params$save_folder, "CD3e_CD20_gate.pdf"),
+  filename = paste0(save_folder, "CD3e_CD20_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1148,7 +1154,7 @@ pg_data_annotated %>%
                      marker1 = "IgD", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "IgD_CD27_gate.pdf"),
+  filename = paste0(save_folder, "IgD_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1164,7 +1170,7 @@ pg_data_annotated %>%
                      marker1 = "CD20", 
                      marker2 = "CD38")
 ggsave(
-  filename = paste0(params$save_folder, "CD20_CD38_gate.pdf"),
+  filename = paste0(save_folder, "CD20_CD38_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1195,7 +1201,7 @@ pg_data_annotated %>%
                      marker1 = "CD24", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "CD24_CD27_gate.pdf"),
+  filename = paste0(save_folder, "CD24_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1247,7 +1253,7 @@ pg_data_annotated %>%
                      marker1 = "CD2", 
                      marker2 = "CD56")
 ggsave(
-  filename = paste0(params$save_folder, "CD2_CD56_gate.pdf"),
+  filename = paste0(save_folder, "CD2_CD56_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1273,7 +1279,7 @@ pg_data_annotated %>%
                      marker1 = "CD57", 
                      marker2 = "CD159c")
 ggsave(
-  filename = paste0(params$save_folder, "CD57_CD159c_gate.pdf"),
+  filename = paste0(save_folder, "CD57_CD159c_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1289,7 +1295,7 @@ pg_data_annotated %>%
                      marker1 = "TCRVd2", 
                      marker2 = "TCRgd")
 ggsave(
-  filename = paste0(params$save_folder, "TCRVd2_TCRgd_gate.pdf"),
+  filename = paste0(save_folder, "TCRVd2_TCRgd_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1304,7 +1310,7 @@ pg_data_annotated %>%
                      marker1 = "TCRVg9", 
                      marker2 = "TCRgd")
 ggsave(
-  filename = paste0(params$save_folder, "TCRVg9_TCRgd_gate.pdf"),
+  filename = paste0(save_folder, "TCRVg9_TCRgd_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1319,7 +1325,7 @@ pg_data_annotated %>%
                      marker1 = "TCRab", 
                      marker2 = "TCRgd")
 ggsave(
-  filename = paste0(params$save_folder, "TCRab_TCRgd_gate.pdf"),
+  filename = paste0(save_folder, "TCRab_TCRgd_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1345,7 +1351,7 @@ pg_data_annotated %>%
                      marker1 = "CD56", 
                      marker2 = "CD3e")
 ggsave(
-  filename = paste0(params$save_folder, "CD56_CD3e_gate.pdf"),
+  filename = paste0(save_folder, "CD56_CD3e_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1369,7 +1375,7 @@ pg_data_annotated %>%
                      marker1 = "TCRva7.2", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "TCRva7.2_CD27_gate.pdf"),
+  filename = paste0(save_folder, "TCRva7.2_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1394,7 +1400,7 @@ pg_data_annotated %>%
                      marker1 = "CD4", 
                      marker2 = "CD8")
 ggsave(
-  filename = paste0(params$save_folder, "DPDN_CD4_CD8_gate.pdf"),
+  filename = paste0(save_folder, "DPDN_CD4_CD8_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1427,7 +1433,7 @@ pg_data_annotated %>%
                      marker1 = "CD4", 
                      marker2 = "CD8")
 ggsave(
-  filename = paste0(params$save_folder, "CD4_CD8_gate.pdf"),
+  filename = paste0(save_folder, "CD4_CD8_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1465,7 +1471,7 @@ pg_data_annotated %>%
                      marker2 = "CD127")
 
 ggsave(
-  filename = paste0(params$save_folder, "CD25_CD127_gate.pdf"),
+  filename = paste0(save_folder, "CD25_CD127_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1491,7 +1497,7 @@ pg_data_annotated %>%
                      marker1 = "CD45RA", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "CD45RA_CD27_gate.pdf"),
+  filename = paste0(save_folder, "CD45RA_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1523,7 +1529,7 @@ pg_data_annotated %>%
                      marker1 = "CD127", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "CD127_CD27_gate.pdf"),
+  filename = paste0(save_folder, "CD127_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1555,7 +1561,7 @@ pg_data_annotated %>%
                      marker1 = "CD127", 
                      marker2 = "CD27")
 ggsave(
-  filename = paste0(params$save_folder, "CD127_CD27_gate.pdf"),
+  filename = paste0(save_folder, "CD127_CD27_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1573,7 +1579,7 @@ pg_data_annotated %>%
                      marker1 = "CD58", 
                      marker2 = "CD11a")
 ggsave(
-  filename = paste0(params$save_folder, "CD58_CD11a_gate.pdf"),
+  filename = paste0(save_folder, "CD58_CD11a_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1610,7 +1616,7 @@ pg_data_annotated %>%
                      marker1 = "CD58", 
                      marker2 = "CD95")
 ggsave(
-  filename = paste0(params$save_folder, "CD58_CD95_gate.pdf"),
+  filename = paste0(save_folder, "CD58_CD95_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1729,7 +1735,7 @@ pg_data_annotated %>%
                      marker1 = "CD193", 
                      marker2 = "CD123")
 ggsave(
-  filename = paste0(params$save_folder, "CD193_CD123_gate.pdf"),
+  filename = paste0(save_folder, "CD193_CD123_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1742,7 +1748,7 @@ pg_data_annotated %>%
                      marker1 = "CD193", 
                      marker2 = "CD66b")
 ggsave(
-  filename = paste0(params$save_folder, "CD193_CD66b_gate.pdf"),
+  filename = paste0(save_folder, "CD193_CD66b_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1764,7 +1770,7 @@ pg_data_annotated %>%
                      marker1 = "CD66b",
                      marker2 = "CD16")
 ggsave(
-  filename = paste0(params$save_folder, "CD66b_CD16_gate.pdf"),
+  filename = paste0(save_folder, "CD66b_CD16_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1785,7 +1791,7 @@ pg_data_annotated %>%
                      marker1 = "CD193", 
                      marker2 = "CD66b")
 ggsave(
-  filename = paste0(params$save_folder, "CD193_CD66b_gate.pdf"),
+  filename = paste0(save_folder, "CD193_CD66b_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1807,7 +1813,7 @@ pg_data_annotated %>%
                      marker1 = "CD14", 
                      marker2 = "HLA-DR")
 ggsave(
-  filename = paste0(params$save_folder, "CD14_HLA-DR_gate.pdf"),
+  filename = paste0(save_folder, "CD14_HLA-DR_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1841,7 +1847,7 @@ pg_data_annotated %>%
                      marker1 = "CD14", 
                      marker2 = "CD16")
 ggsave(
-  filename = paste0(params$save_folder, "CD14_CD16_gate.pdf"),
+  filename = paste0(save_folder, "CD14_CD16_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1878,7 +1884,7 @@ pg_data_annotated %>%
                      marker1 = "CD11c", 
                      marker2 = "CD123")
 ggsave(
-  filename = paste0(params$save_folder, "CD11c_CD123_gate.pdf"),
+  filename = paste0(save_folder, "CD11c_CD123_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1902,7 +1908,7 @@ pg_data_annotated %>%
                      marker1 = "CD141", 
                      marker2 = "CD1c")
 ggsave(
-  filename = paste0(params$save_folder, "CD141_CD1c_gate.pdf"),
+  filename = paste0(save_folder, "CD141_CD1c_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -1925,7 +1931,7 @@ pg_data_annotated %>%
                      marker1 = "CD1c", 
                      marker2 = "CD11c")
 ggsave(
-  filename = paste0(params$save_folder, "CD1c_CD11c_gate.pdf"),
+  filename = paste0(save_folder, "CD1c_CD11c_gate.pdf"),
   width = 4,
   height = 4
 )
@@ -2054,7 +2060,7 @@ plot_data %>%
        y = "UMAP 2") 
 
 ggsave(
-  filename = paste0(params$save_folder, "UMAP_annotated_cells.pdf"),
+  filename = paste0(save_folder, "UMAP_annotated_cells.pdf"),
   width = 8,
   height = 8
 )
@@ -2089,13 +2095,13 @@ plot_data_sum %>%
         axis.title = element_blank()) +
   labs(fill = "Cell type")
 ggsave(
-  filename = paste0(params$save_folder, "Pie_annotated_cells.pdf"),
+  filename = paste0(save_folder, "Pie_annotated_cells.pdf"),
   width = 8,
   height = 8
 )
 
 plot_data_sum %>% 
-  write_csv(paste0(params$save_folder, "Fig3B_data.csv"))
+  write_csv(paste0(save_folder, "Fig3B_data.csv"))
 
 plot_data_sum %>%
   arrange(cell_annotation) %>% 
@@ -2120,7 +2126,7 @@ plot_data_sum %>%
         axis.title = element_blank()) +
   labs(fill = "Cell type")
 ggsave(
-  filename = paste0(params$save_folder, "Pie_annotated_cells2.pdf"),
+  filename = paste0(save_folder, "Pie_annotated_cells2.pdf"),
   width = 8,
   height = 8
 )
@@ -2138,7 +2144,7 @@ plot_data_sum %>%
         axis.text.x = element_text(angle = 60, hjust = 1)) +
   labs(fill = "Cell type")
 ggsave(
-  filename = paste0(params$save_folder, "Flatpie_annotated_cells.pdf"),
+  filename = paste0(save_folder, "Flatpie_annotated_cells.pdf"),
   width = 8,
   height = 6
 )
@@ -2164,7 +2170,7 @@ plot_data_sum %>%
 
 ### Dimred and clustering
 
-```{r data_processing, echo = FALSE, message=FALSE, warning=FALSE, include=FALSE}
+```{r annotated_data_processing, echo = FALSE, message=FALSE, warning=FALSE, include=FALSE}
 annotation_markers <-
   c("CD10", "CD117", "CD11a", "CD11b", 
     "CD11c", "CD123", "CD127", "CD138", "CD14", "CD141", "CD158", 
@@ -2178,7 +2184,7 @@ annotation_markers <-
 
 
 
-pg_data_annotated <- 
+pg_data_annotated <-  
   pg_data_annotated %>%
   subset(cells = cell_annotation$sample_component) %>% 
   AddMetaData(cell_annotation %>% 
@@ -2267,14 +2273,14 @@ plot_data %>%
        y = "UMAP 2") 
 
 ggsave(
-  filename = paste0(params$save_folder, "UMAP_annotated_cells_refined.pdf"),
+  filename = paste0(save_folder, "UMAP_annotated_cells_refined.pdf"),
   width = 8,
   height = 8
 )
 
 
 plot_data %>% 
-  write_csv(paste0(params$save_folder, "Fig3A_data.csv"))
+  write_csv(paste0(save_folder, "Fig3A_data.csv"))
 
 FetchData(pg_data_annotated, c("cell_annotation", annotation_markers), 
           layer = "data") %>% 
@@ -2296,7 +2302,7 @@ FetchData(pg_data_annotated, c("cell_annotation", annotation_markers),
   ) %>% 
   as.ggplot()
 ggsave(
-  filename = paste0(params$save_folder, "Heatmap_annotated_cells.pdf"),
+  filename = paste0(save_folder, "Heatmap_annotated_cells.pdf"),
   width = 8,
   height = 10
 )
@@ -2312,7 +2318,7 @@ FetchData(pg_data_annotated, c("cell_annotation", annotation_markers),
   column_to_rownames("cluster") %>%
   sweep(2, apply(., 2, max), "/") %>% 
   as_tibble(rownames = "cell_type") %>% 
-  write_csv(paste0(params$save_folder, "SupFig4_data.csv"))
+  write_csv(paste0(save_folder, "SupFig4_data.csv"))
 
 ```
 
@@ -2347,13 +2353,13 @@ plot_data %>%
        fill = "Cell type",
        color = "Cell type")
 ggsave(
-  filename = paste0(params$save_folder, "Ab_violins_annotated_cells.pdf"),
+  filename = paste0(save_folder, "Ab_violins_annotated_cells.pdf"),
   width = 5,
   height = 5
 )
 
 plot_data %>% 
-  write_csv(paste0(params$save_folder, "Fig3C_data.csv"))
+  write_csv(paste0(save_folder, "Fig3C_data.csv"))
 
 FetchData(pg_data_annotated, c("cell_annotation", annotation_markers), 
             layer = "data") %>% 
@@ -2378,7 +2384,7 @@ FetchData(pg_data_annotated, c("cell_annotation", annotation_markers),
   ) %>%
   as.ggplot() 
 ggsave(
-  filename = paste0(params$save_folder, "Heatmap_annotated_cells2.pdf"),
+  filename = paste0(save_folder, "Heatmap_annotated_cells2.pdf"),
   width = 10,
   height = 10
 )
@@ -2430,13 +2436,13 @@ plot_data_wide %>%
   ) %>% 
   as.ggplot()
 ggsave(
-  filename = paste0(params$save_folder, "Heatmap_annotated_cells_positive cells.pdf"),
+  filename = paste0(save_folder, "Heatmap_annotated_cells_positive cells.pdf"),
   width = 10,
   height = 13
 )
 
 plot_data_wide %>% 
-  write_csv(paste0(params$save_folder, "EDfig4_data.csv"))
+  write_csv(paste0(save_folder, "EDfig4_data.csv"))
 
 plot_data_wide %>% 
   pivot_longer(cols = -marker, names_to = "cell_annotation", values_to = "prc_positive") %>% 
@@ -2455,10 +2461,10 @@ plot_data_wide %>%
 ```{r}
 
 gini_tau_scores <- 
-  pixelatorRinternal::CalculateDispersion(LayerData(pg_data_annotated, "data"), 
+  pixelatorR::CalculateDispersion(LayerData(pg_data_annotated, "data"), 
                                           method = "gini", margin = 2) %>% 
   enframe("sample_component", "gini") %>% 
-  left_join(pixelatorRinternal::CalculateDispersion(LayerData(pg_data_annotated, "data"), 
+  left_join(pixelatorR::CalculateDispersion(LayerData(pg_data_annotated, "data"), 
                                           method = "tau", margin = 2) %>% 
               enframe("sample_component", "tau"))
 
@@ -2495,7 +2501,7 @@ pg_data_annotated %>%
                            clustering_method = "ward.D2", 
                            annotation_col = FetchData(pg_data_annotated, c("tau", "n_umi"))[bepa, ,drop = FALSE] %>% 
                              mutate(n_umi = log10(n_umi), 
-                                    gini = pixelatorRinternal::CalculateDispersion(LayerData(pg_data_annotated, "counts")[, bepa], 
+                                    gini = pixelatorR::CalculateDispersion(LayerData(pg_data_annotated, "counts")[, bepa], 
                                                                                    method = "gini", margin = 2)),
                            
                            heatmap_legend_param = list(title = "Abundance\nZ-score"),
@@ -2519,194 +2525,13 @@ pg_data_annotated %>%
                            clustering_method = "ward.D2", 
                            annotation_col = FetchData(pg_data_annotated, c("tau", "n_umi"))[bepa, ,drop = FALSE] %>% 
                              mutate(n_umi = log10(n_umi), 
-                                    gini = pixelatorRinternal::CalculateDispersion(LayerData(pg_data_annotated, "counts")[, bepa], 
+                                    gini = pixelatorR::CalculateDispersion(LayerData(pg_data_annotated, "counts")[, bepa], 
                                                                                    method = "gini", margin = 2)),
                            
                            heatmap_legend_param = list(title = "Abundance\nCLR Z-score"),
                            cutree_cols = 4,
                            width = 8,
                            height = 10)
-
-
-
-
-apy <- 
-  pg_data_annotated %>% 
-  subset(cells = bepa) %>% 
-  LoadCellGraphs() %>% 
-  ComputeLayout(layout_method = "wpmds")
-
-
-CellGraphs(apy)[[1]]-> aaa
-apy %>% 
-  CellGraphs() %>% 
-  pixelatorRinternal::gridPlot3D(components = c("Resting_PBMC_b213ac3c6353e99f", 
-                                                # "Resting_PBMC_0c0dce6b9f7d65c3", 
-                                                # "Resting_PBMC_c243df8de3a581f0", 
-                                                # "Resting_PBMC_d1b6093ba2bd63e5", 
-                                                "Resting_PBMC_8ec2f0f0ebe9b3bb",
-                                                "Resting_PBMC_9238288be50adee7", 
-                                                "Resting_PBMC_8971ec5d939bb67a", 
-                                                # "Resting_PBMC_7d8aade55ecf8c94", 
-                                                # "Resting_PBMC_04e71f36562e6b8d", 
-                                                # "Resting_PBMC_27a0b2fb552e1883", 
-                                                "Resting_PBMC_ff777ef5131e822f"),
-                                 layout = "wpmds_3d",
-                                 markers = c("CD3e", "CD20", "CD33", "CD56", "CD41"), 
-                                 color_mode = "gstari",#color_mode = "count",
-                                 color_range = c(0, 2),
-                                 k = 2,
-                                 plot_colors = c("gray", "orangered"),
-                                 point_size = 1,
-                                 windowRect = c(50, 50, 2600, 1400),
-                                 )
-
-#############################
-
-
-Reductions(pg_data_annotated, "pca") -> aaa
-abo <- 
-  aaa@feature.loadings[, 1:10] %>% 
-  as_tibble(rownames = "marker") %>% 
-  # arrange(-abs(PC_6))
-  pivot_longer(cols = -marker, names_to = "PC", values_to = "value") %>% 
-  group_by(PC) %>% 
-  top_n(10, abs(value)) %>% 
-  ungroup()
-
-apaan <- 
-  ProximityScores(pg_data_annotated) %>% 
-  # filter(component == bepa[7]) %>%
-  filter(marker_1 == marker_2) %>% 
-  select(component, marker = marker_1, join_count, log2_ratio) %>% 
-  inner_join(abo,
-             by = c("marker")) %>% 
-  # inner_join(abo,
-  #            by = c("marker_2" = "marker"),
-  #            suffix = c("1", "2")) %>% 
-  group_by(component, PC) %>%
-  summarise(log2_ratio = mean(log2_ratio),
-            log2_ratio_w = mean(log2_ratio * abs(value)),
-            join_count = mean(join_count),
-            join_count_w = mean(join_count * abs(value))) %>% 
-  arrange(-log2_ratio_w)
-
-
-apaan %>% 
-  left_join(predicted_doublets %>% 
-              as_tibble(rownames = "component"), 
-            by = c("component")) %>%
-  ggplot(aes(PC, log2_ratio, fill = doublet_prediction)) +
-  geom_violin(draw_quantiles = 0.5, scale = "width") +
-  theme(axis.text.x = element_text(angle = 60, hjust = 1)) 
-
-library(RcppML)
-set.seed(37)
-pg_data_annotated_nmf <- 
-  pg_data_annotated %>% 
-  LayerData(layer = "counts") %>%
-  log1p() %>% 
-  sweep(2, apply(., 2, max), "/") %>%
-  nmf(k = 10)
-
-
-pg_data_annotated_nmf$h %>% 
-  t() %>% 
-  as_tibble(rownames = "sample_component") %>% 
-  
-  ggplot(aes(V1, V2)) +
-  geom_point()
-
-var_w <- 
-  pg_data_annotated_nmf$w %>% 
-  as_tibble() %>% 
-  mutate(marker = rownames(pg_data_annotated)) %>% 
-  pivot_longer(cols = -marker, names_to = "factor", values_to = "value")
-
-var_imp_filtr <- 0.02
-var_w %>% 
-    filter(value > var_imp_filtr) %>% 
-  group_by(factor) %>%
-  summarise(n = n(), 
-            mrkrs = paste(sort(marker), collapse = ";"))
-
-plot_data <- 
-  var_w$factor %>% 
-  unique() %>% 
-  set_names() %>% 
-  pblapply(function(factr) {
-    ProximityScores(pg_data_annotated) %>% 
-      # filter(component == bepa[7]) %>%
-      # filter(marker_1 == marker_2) %>% 
-      
-      select(component, marker_1, marker_2, join_count, log2_ratio,
-             join_count_expected_mean) %>% 
-      inner_join(var_w %>% 
-                  filter(value > var_imp_filtr) %>% 
-                  filter(factor == factr) %>% 
-                  select(-factor),
-                by = c("marker_1" = "marker")) %>% 
-      inner_join(var_w %>% 
-                   filter(value > var_imp_filtr) %>% 
-                   filter(factor == factr) %>% 
-                   select(-factor),
-                 by = c("marker_2" = "marker"),
-                 suffix = c("_1", "_2")) %>% 
-      mutate(join_count = join_count * sqrt(value_1 * value_2),
-             join_count_expected_mean = join_count_expected_mean * sqrt(value_1 * value_2)) %>% 
-      group_by(component) %>%
-      summarise(join_count = sum(join_count),
-                join_count_expected_mean = sum(join_count_expected_mean),
-                join_count = ifelse(join_count < 1, 1, join_count),
-                join_count_expected_mean = ifelse(join_count_expected_mean < 1, 1, join_count_expected_mean),
-                log2_ratio = log2(join_count / join_count_expected_mean))
-  }) %>% 
-  bind_rows(.id = "factor")
-
-
- 
-
-plot_data %>% 
-  left_join(predicted_doublets %>% 
-              as_tibble(rownames = "component"), 
-            by = c("component")) %>%
-  ggplot(aes(factor, log2_ratio, fill = doublet_prediction)) +
-  geom_violin(draw_quantiles = 0.5, scale = "width") +
-  theme(axis.text.x = element_text(angle = 60, hjust = 1)) 
-
-plot_data %>% 
-  select(factor, log2_ratio, component) %>%
-  pivot_wider(names_from = factor, values_from = log2_ratio) %>%
-  ggplot(aes(V1, V6)) +
-  geom_point()
-
-plot_data %>% 
-  select(factor, log2_ratio, component) %>%
-  pivot_wider(names_from = factor, values_from = log2_ratio) %>%
-  column_to_rownames("component") %>%
-  t() %>% 
-  ComplexHeatmap::pheatmap(breaks = seq(-0.4, 0.4, length.out = 100),
-                           color = heatmap_gradient(100),
-                           fontsize = 6,
-                           # cellwidth = 2,
-                           cellheight = 6,
-                           show_colnames = FALSE,
-                           clustering_method = "ward.D2", 
-                           annotation_col = FetchData(pg_data_annotated, c("tau", "n_umi")) %>% 
-                             as_tibble(rownames = "sample_component") %>% 
-                             left_join(predicted_doublets %>% 
-                                         as_tibble(rownames = "sample_component") %>% 
-                                         select(1, doublet_p_adj) %>% 
-                                         mutate(doublet_p_adj = -log10(doublet_p_adj))) %>% 
-                             mutate(n_umi = log10(n_umi)) %>% 
-                             column_to_rownames("sample_component"),
-                           annotation_colors = list(tau = c("gray", "orangered"),
-                                                    n_umi = c("gray", "orangered"),
-                                                    doublet_p_adj = c("gray", "orangered")),
-                           # cutree_cols = 4,
-                           width = 8,
-                           height = 10)
-  
 ```
 
 ## Cell input vs output
@@ -2738,7 +2563,7 @@ tibble(
   labs(x = "Input cells",
        y = "Output cells")
 ggsave(
-  filename = paste0(params$save_folder, "Input_vs_output_cells.pdf"),
+  filename = paste0(save_folder, "Input_vs_output_cells.pdf"),
   width = 3,
   height = 3
 )
